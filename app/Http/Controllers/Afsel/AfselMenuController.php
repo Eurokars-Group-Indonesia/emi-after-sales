@@ -45,6 +45,7 @@ class AfselMenuController extends AfselAccessController
         DB::table($this->table($type, 'menus'))->insert(
             $this->payload($validator->validated()) + ['created_by' => $this->actor(), 'date_created' => now()]
         );
+        $this->rbac->syncPermissionGroups($type, $this->actor()); // group permission ikut posisi menu terbaru
         $this->rbac->flushCache($type);
 
         return $this->ok('Menu berhasil ditambahkan.');
@@ -69,6 +70,7 @@ class AfselMenuController extends AfselAccessController
 
         DB::table($this->table($type, 'menus'))->where('id', $id)
             ->update($this->payload($data) + ['updated_by' => $this->actor(), 'date_updated' => now()]);
+        $this->rbac->syncPermissionGroups($type, $this->actor()); // group permission ikut posisi menu terbaru
         $this->rbac->flushCache($type);
 
         return $this->ok('Menu berhasil diperbarui.');
@@ -88,6 +90,8 @@ class AfselMenuController extends AfselAccessController
             DB::table($this->table($type, 'menu_users'))->where('menu_id', $id)->delete();
             DB::table($this->table($type, 'menus'))->where('id', $id)->delete();
         });
+
+        $this->rbac->syncPermissionGroups($type, $this->actor()); // group permission ikut posisi menu terbaru
 
         $this->rbac->flushCache($type);
 

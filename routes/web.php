@@ -30,6 +30,7 @@ use App\Http\Controllers\Afsel\AfselSyncConnectionController;
 use App\Http\Controllers\Afsel\AfselCategoryVehicleController;
 use App\Http\Controllers\Afsel\AfselCategoryVehicle2Controller;
 use App\Http\Controllers\Afsel\AtpmProfileController;
+use App\Http\Controllers\Afsel\AfselActivityLogController;
 
 # AFTERSALES - DEALER
 use App\Http\Controllers\DealerAfterSalesHomeController;
@@ -99,7 +100,7 @@ Route::middleware('check.session')->group(function () {
 
 # AFTER SALES ATPM =============================================================
 # RBAC: afsel.auth:atpm (user aktif + role aktif) + afsel.permission:{slug} per fitur
-Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(function () {
+Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm', 'afsel.activity'])->group(function () {
 
     # WRS AFTER SALES #######################################################
 
@@ -226,6 +227,13 @@ Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(func
         Route::post('aftersales/atpm/utility/sync-connection', [AfselSyncConnectionController::class, 'store'])->name('aftersales.atpm.sync_connection.store');
         Route::put('aftersales/atpm/utility/sync-connection/{id}', [AfselSyncConnectionController::class, 'update'])->whereNumber('id')->name('aftersales.atpm.sync_connection.update');
         Route::post('aftersales/atpm/utility/sync-connection/test', [AfselSyncConnectionController::class, 'test'])->name('aftersales.atpm.sync_connection.test');
+    });
+
+    // System Setup - Activity Log (login & proses seluruh user ATPM / Dealer, default hanya Super Admin)
+    Route::middleware('afsel.permission:activity-log.view')->group(function () {
+        Route::get('aftersales/atpm/system-setup/activity-log', [AfselActivityLogController::class, 'index'])->name('aftersales.atpm.activity_log');
+        Route::get('aftersales/atpm/system-setup/activity-log/datatable', [AfselActivityLogController::class, 'datatable'])->name('aftersales.atpm.activity_log.datatable');
+        Route::get('aftersales/atpm/system-setup/activity-log/{id}', [AfselActivityLogController::class, 'show'])->whereNumber('id')->name('aftersales.atpm.activity_log.show');
     });
 
     // Report
@@ -403,7 +411,7 @@ Route::middleware(['check.session', 'role.dealer', 'sales.auth:dealer'])->prefix
 
 
 // ================================ Dealer Routes ================================
-Route::middleware(['check.session', 'role.dealer', 'afsel.auth:dealer'])->group(function () {
+Route::middleware(['check.session', 'role.dealer', 'afsel.auth:dealer', 'afsel.activity'])->group(function () {
 
     # Retention Report
     Route::middleware('afsel.permission:report-retention.view')->group(function () {

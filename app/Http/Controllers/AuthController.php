@@ -8,6 +8,7 @@ use App\Services\WrsSalesUserApiService;
 use App\Services\WrsSalesAuthService;
 use App\Services\Afsel\AfselAuthService;
 use App\Services\Afsel\AfselRbacService;
+use App\Services\Afsel\ActivityLogService;
 use App\Services\Sales\SalesRbacService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -151,6 +152,7 @@ class AuthController extends Controller
         $throttleKey = 'afsel-login:' . $loginAs . '|' . mb_strtolower($username) . '|' . $request->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+            $this->logAfterSalesLoginFailed($loginAs, $username, "Terlalu banyak percobaan login (diblokir {$seconds} detik).");
             return back()->withInput($request->only('username', 'login_as'))
                 ->withErrors(['login' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik."]);
         }
@@ -165,6 +167,7 @@ class AuthController extends Controller
 
         if (!$result['ok']) {
             RateLimiter::hit($throttleKey, 60);
+            $this->logAfterSalesLoginFailed($loginAs, $username, (string) $result['message']);
             return back()->withInput($request->only('username', 'login_as'))
                 ->withErrors(['login' => $result['message']]);
         }
@@ -205,7 +208,14 @@ class AuthController extends Controller
 
         // Multi role → pilih role dulu; 1 role → otomatis aktif
         $userId = (string) session('user.id');
-        if (!$rbac->getActiveRole($loginAs, $userId)) {
+        $activeRole = $rbac->getActiveRole($loginAs, $userId);
+
+        app(ActivityLogService::class)->log('LOGIN', [
+            'module'      => 'Login',
+            'description' => $activeRole ? 'Login berhasil (role ' . $activeRole->name . ').' : 'Login berhasil, memilih role.',
+        ]);
+
+        if (!$activeRole) {
             return redirect()->route('aftersales.role.select');
         }
 
@@ -247,12 +257,37 @@ class AuthController extends Controller
         $request->validate(['role_id' => 'required|integer']);
 
         try {
-            $rbac->setActiveRole($type, (string) session('user.id'), (int) $request->input('role_id'));
+            $role = $rbac->setActiveRole($type, (string) session('user.id'), (int) $request->input('role_id'));
         } catch (\RuntimeException $e) {
             return back()->withErrors(['role_id' => $e->getMessage()]);
         }
 
+        app(ActivityLogService::class)->log('SWITCH_ROLE', [
+            'module'      => 'Pilih Role',
+            'role_name'   => $role->name,
+            'subject_id'  => (string) $role->id,
+            'description' => 'Role aktif: ' . $role->name,
+        ]);
+
         return redirect()->route($rbac->config($type)['home_route']);
+    }
+
+    /** Activity Log: gagal login After Sales (user belum login, identitas dari input username). */
+    private function logAfterSalesLoginFailed(string $loginAs, string $username, string $message): void
+    {
+        $cfg    = app(AfselRbacService::class)->config($loginAs);
+        $user   = DB::table($cfg['user_table'])->where('username', $username)->first([$cfg['user_key'] . ' as id', $cfg['user_name'] . ' as name']);
+
+        app(ActivityLogService::class)->log('LOGIN_FAILED', [
+            'user_type'   => $loginAs,
+            'user_id'     => $user ? (string) $user->id : null,
+            'username'    => $username,
+            'user_name'   => $user->name ?? null,
+            'kd_dealer'   => null,
+            'role_name'   => '',
+            'module'      => 'Login',
+            'description' => $message,
+        ]);
     }
 
     /**
@@ -469,6 +504,10 @@ class AuthController extends Controller
 
     public function aftersalesLogout(Request $request)
     {
+        if (afsel_type()) {
+            app(ActivityLogService::class)->log('LOGOUT', ['module' => 'Logout', 'description' => 'Logout.']);
+        }
+
         $this->destroySession($request);
         return redirect()->route('loginAfterSales');
     }

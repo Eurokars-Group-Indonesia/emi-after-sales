@@ -53,7 +53,7 @@
                     <tbody>
                         @forelse ($permissions as $perm)
                             <tr>
-                                <td>{{ $perm->group_name ?: '-' }}</td>
+                                <td>{{ $perm->menu_group ?: '-' }}</td>
                                 <td>{{ $perm->name }}</td>
                                 <td><code>{{ $perm->slug }}</code></td>
                                 <td>{{ $perm->description }}</td>
@@ -114,6 +114,7 @@
                 <div class="mb-2">
                     <label class="form-label">Group</label>
                     <input type="text" class="form-control form-control-sm" name="group_name" maxlength="50" list="perm-groups">
+                    <div class="form-text">Jika permission terhubung ke menu (slug sama / satu resource dengan permission menu), group otomatis mengikuti posisi menu di sidebar. Isian ini dipakai untuk permission yang tidak terhubung ke menu.</div>
                     <datalist id="perm-groups">
                         @foreach ($groups as $group)
                             <option value="{{ $group }}">
