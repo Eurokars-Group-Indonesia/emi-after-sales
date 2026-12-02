@@ -1,0 +1,15 @@
+# Config OpenSSL untuk koneksi ke SQL Server lama (hanya mendukung TLS 1.0/1.1).
+# OpenSSL 3 di Alpine secara default menolak TLS < 1.2, sehingga ODBC Driver 18
+# gagal dengan "TCP Provider: Error code 0x2746". Config ini menurunkan batas
+# minimum TLS di dalam container saja. Hapus setelah SQL Server mendukung TLS 1.2.
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+MinProtocol = TLSv1
+CipherString = DEFAULT@SECLEVEL=0

@@ -67,6 +67,11 @@ RUN set -eux; \
     docker-php-ext-enable sqlsrv pdo_sqlsrv; \
     apk del .sqlsrv-build-deps
 
+# SQL Server lama hanya mendukung TLS 1.0/1.1; OpenSSL 3 menolaknya (error 0x2746).
+# Turunkan batas minimum TLS untuk container ini. Lihat docker/openssl/openssl-sqlsrv.cnf.
+COPY docker/openssl/openssl-sqlsrv.cnf /etc/ssl/openssl-sqlsrv.cnf
+ENV OPENSSL_CONF=/etc/ssl/openssl-sqlsrv.cnf
+
 # Create user with UID 1000 if it doesn't exist
 RUN if ! id -u 1000 > /dev/null 2>&1; then \
         addgroup -g 1000 appuser && \
