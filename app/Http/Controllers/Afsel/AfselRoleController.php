@@ -146,9 +146,18 @@ class AfselRoleController extends AfselAccessController
         $type = $this->type($request);
         $role = $this->findOrFail($type, 'roles', $id);
 
-        $permissions = DB::table($this->table($type, 'permissions'))
-            ->orderBy('group_name')->orderBy('name')->get()
-            ->groupBy(fn ($p) => $p->group_name ?: 'Lainnya');
+        // Dikelompokkan & diurutkan mengikuti struktur menu sidebar (lihat RbacEngine::permissionGroups)
+        $permissions = DB::table($this->table($type, 'permissions'))->orderBy('name')->get();
+        $groups      = $this->rbac->permissionGroups($type, $permissions);
+        $permissions = $permissions
+            ->sortBy(fn ($p) => [
+                $groups[$p->slug]['order'],
+                $groups[$p->slug]['group'],
+                $groups[$p->slug]['menu_order'],
+                $this->rbac::permissionActionRank($p->slug),
+                $p->name,
+            ])
+            ->groupBy(fn ($p) => $groups[$p->slug]['group']);
 
         return view('aftersales.atpm.page_access.role_access', $this->viewData($type, [
             'role'                => $role,

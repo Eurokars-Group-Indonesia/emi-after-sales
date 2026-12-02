@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // RBAC After Sales (ATPM & Dealer)
             'afsel.auth'       => \App\Http\Middleware\AfselEnsureAccess::class,
             'afsel.permission' => \App\Http\Middleware\AfselPermission::class,
+            'afsel.activity'   => \App\Http\Middleware\AfselActivityLog::class,
 
             // RBAC Sales (ATPM & Dealer) — terpisah dari After Sales
             'sales.auth'       => \App\Http\Middleware\SalesEnsureAccess::class,

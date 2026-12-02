@@ -308,6 +308,126 @@ abstract class RbacEngine
         return $this->buildTree($flat, null, array_flip($parentsWithChildren));
     }
 
+    /**
+     * Kelompok permission mengikuti struktur menu sidebar (bukan group_name yang diketik manual),
+     * agar panel Permission di halaman Akses Role sejalan dengan panel Menu Sidebar.
+     *
+     * Menu "pemilik" permission dicari berurutan:
+     *  1. permission_slug menu sama persis dengan slug permission;
+     *  2. resource sama (slug tanpa aksi terakhir), mis. category-vehicle-1.edit → menu category-vehicle-1.view;
+     *  3. resource menu diawali resource permission, mis. rbac.user.sync → menu rbac.user-role.manage.
+     * Menu aktif didahulukan. Nama grup = jalur parent menu tsb (mis. "Administration > Category Service");
+     * menu top level tanpa parent memakai label-nya sendiri. Permission tanpa menu memakai group_name (urut paling akhir).
+     *
+     * @param  iterable<object> $permissions baris permission (slug, group_name)
+     * @return array<string, array{group: string, order: int, menu_order: int}> per slug
+     */
+    public function permissionGroups(string $type, iterable $permissions): array
+    {
+        $menus    = DB::table($this->table($type, 'menus'))->orderBy('sort_order')->orderBy('label')
+            ->get(['id', 'parent_id', 'label', 'permission_slug', 'is_active']);
+        $byId     = $menus->keyBy(fn ($m) => (int) $m->id);
+        $byParent = $menus->groupBy(fn ($m) => (int) $m->parent_id);
+
+        // Posisi menu sesuai urutan tree (sama dengan sidebar)
+        $position = [];
+        $walk = function (int $parentId, int $guard = 0) use (&$walk, &$position, $byParent) {
+            foreach ($guard < 50 ? ($byParent[$parentId] ?? []) : [] as $menu) {
+                if (!isset($position[(int) $menu->id])) {
+                    $position[(int) $menu->id] = count($position);
+                    $walk((int) $menu->id, $guard + 1);
+                }
+            }
+        };
+        $walk(0);
+        foreach ($menus as $menu) {
+            $position[(int) $menu->id] ??= count($position);
+        }
+
+        $resource   = fn (string $slug) => str_contains($slug, '.') ? substr($slug, 0, strrpos($slug, '.')) : $slug;
+        $candidates = $menus->filter(fn ($m) => filled($m->permission_slug))
+            ->sortBy(fn ($m) => [$m->is_active ? 0 : 1, $position[(int) $m->id]])
+            ->values();
+
+        $groupOf = function (object $menu) use ($byId): string {
+            $labels = [];
+            $id = (int) $menu->parent_id;
+            $guard = 0;
+            while ($id && isset($byId[$id]) && $guard++ < 50) {
+                array_unshift($labels, $byId[$id]->label);
+                $id = (int) $byId[$id]->parent_id;
+            }
+
+            return $labels ? implode(' > ', $labels) : $menu->label;
+        };
+
+        $result = [];
+        $fallbackOrder = count($position) + 1;
+
+        foreach ($permissions as $perm) {
+            $slug = (string) $perm->slug;
+            $res  = $resource($slug);
+
+            // Aksi tambahan (export, run, dst.) ikut menu yang memakai permission .view dari resource yang sama
+            $menu = $candidates->first(fn ($m) => $m->permission_slug === $slug)
+                ?? $candidates->first(fn ($m) => $m->permission_slug === $res . '.view')
+                ?? $candidates->first(fn ($m) => $resource($m->permission_slug) === $res)
+                ?? $candidates->first(fn ($m) => str_starts_with($resource($m->permission_slug), $res . '-')
+                    || str_starts_with($resource($m->permission_slug), $res . '.'));
+
+            $result[$slug] = $menu
+                ? ['group' => $groupOf($menu), 'order' => $position[(int) $menu->id], 'menu_order' => $position[(int) $menu->id]]
+                : ['group' => ($perm->group_name ?? null) ?: 'Lainnya', 'order' => $fallbackOrder, 'menu_order' => $fallbackOrder];
+        }
+
+        // Urutan grup = posisi menu paling atas di grup tsb
+        $groupOrder = [];
+        foreach ($result as $info) {
+            $groupOrder[$info['group']] = min($groupOrder[$info['group']] ?? PHP_INT_MAX, $info['order']);
+        }
+        foreach ($result as $slug => $info) {
+            $result[$slug]['order'] = $groupOrder[$info['group']];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Simpan group_name permission sesuai struktur menu terkini (lihat permissionGroups).
+     * Dipanggil setiap menu ditambah / diubah / dipindah / dihapus dan setiap permission disimpan,
+     * sehingga group di DB selalu sejalan dengan sidebar. Permission tanpa menu tidak diubah.
+     *
+     * @return int jumlah permission yang group_name-nya berubah
+     */
+    public function syncPermissionGroups(string $type, string $by): int
+    {
+        $table       = $this->table($type, 'permissions');
+        $permissions = DB::table($table)->get(['id', 'slug', 'group_name']);
+        $groups      = $this->permissionGroups($type, $permissions);
+        $changed     = 0;
+
+        foreach ($permissions as $perm) {
+            $group = mb_substr($groups[$perm->slug]['group'], 0, 50);
+
+            if ($group !== '' && $group !== (string) $perm->group_name) {
+                DB::table($table)->where('id', $perm->id)->update([
+                    'group_name' => $group, 'updated_by' => $by, 'date_updated' => now(),
+                ]);
+                $changed++;
+            }
+        }
+
+        return $changed;
+    }
+
+    /** Urutan aksi permission dalam satu menu: lihat, tambah, ubah, hapus, lalu lainnya. */
+    public static function permissionActionRank(string $slug): int
+    {
+        $action = str_contains($slug, '.') ? substr($slug, strrpos($slug, '.') + 1) : $slug;
+
+        return ['view' => 0, 'create' => 1, 'edit' => 2, 'delete' => 3][$action] ?? 4;
+    }
+
     public function userCanAccessRoute(string $type, string $userId, string $routeName): bool
     {
         return $this->calculateMenuAccess($type, $userId)->contains('route_name', $routeName);

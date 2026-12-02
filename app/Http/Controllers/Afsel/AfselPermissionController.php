@@ -28,10 +28,22 @@ class AfselPermissionController extends AfselAccessController
         $routeSlugs = $this->slugsUsedInRoutes($type);
         $menuSlugs  = DB::table($this->table($type, 'menus'))->whereNotNull('permission_slug')->pluck('permission_slug')->unique()->all();
 
+        // Group tampil mengikuti struktur menu sidebar (sama dengan halaman Akses Role)
+        $menuGroups = $this->rbac->permissionGroups($type, $permissions);
+
         foreach ($permissions as $perm) {
             $perm->used_in_routes = $routeSlugs[$perm->slug] ?? [];
             $perm->used_in_menu   = in_array($perm->slug, $menuSlugs, true);
+            $perm->menu_group     = $menuGroups[$perm->slug]['group'];
         }
+
+        $permissions = $permissions->sortBy(fn ($p) => [
+            $menuGroups[$p->slug]['order'],
+            $menuGroups[$p->slug]['group'],
+            $menuGroups[$p->slug]['menu_order'],
+            $this->rbac::permissionActionRank($p->slug),
+            $p->name,
+        ])->values();
 
         return view('aftersales.atpm.page_access.permissions', $this->viewData($type, [
             'permissions' => $permissions,
@@ -58,6 +70,7 @@ class AfselPermissionController extends AfselAccessController
         }
 
         DB::table($table)->insert($validator->validated() + ['created_by' => $this->actor(), 'date_created' => now()]);
+        $this->rbac->syncPermissionGroups($type, $this->actor()); // permission yang terhubung menu: group ikut menu
         $this->rbac->flushCache($type);
 
         return $this->ok('Permission berhasil ditambahkan.');
@@ -80,6 +93,7 @@ class AfselPermissionController extends AfselAccessController
 
         DB::table($this->table($type, 'permissions'))->where('id', $id)
             ->update($validator->validated() + ['updated_by' => $this->actor(), 'date_updated' => now()]);
+        $this->rbac->syncPermissionGroups($type, $this->actor()); // permission yang terhubung menu: group ikut menu
         $this->rbac->flushCache($type);
 
         return $this->ok('Permission berhasil diperbarui.');
