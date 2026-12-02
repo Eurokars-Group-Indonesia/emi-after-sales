@@ -37,7 +37,18 @@
 
     <div class="card">
         <div class="card-header d-flex align-items-center flex-wrap gap-2">
-            <span class="afsel-section-title">Daftar Level Personel</span>
+            <div>
+                <span class="afsel-section-title">Daftar Level Personel</span>
+                @if ($canSync)
+                    <div class="afsel-sub" id="last-sync">
+                        @if ($lastSync)
+                            Sync terakhir: {{ \Carbon\Carbon::parse($lastSync['synced_at'])->translatedFormat('d M Y, H:i') }}
+                        @else
+                            Belum pernah sync dari WRS After Sales
+                        @endif
+                    </div>
+                @endif
+            </div>
             <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
                 <select class="form-select form-select-sm " id="filter-jenis" aria-label="Filter jenis">
                     <option value="">Semua jenis</option>
@@ -50,6 +61,11 @@
                     <option value="Aktif">Aktif</option>
                     <option value="Nonaktif">Nonaktif</option>
                 </select>
+                @if ($canSync)
+                    <button type="button" class="btn-fi btn-fi-warning btn-fi-sm" id="btn-sync" title="Ambil level personel terbaru dari WRS After Sales">
+                        <i class="bi bi-arrow-repeat"></i> Sync dari WRS
+                    </button>
+                @endif
                 @if ($canCreate)
                     <button class="btn-fi btn-fi-primary btn-fi-sm" id="btn-add">
                         <i class="bi bi-plus-lg"></i> Tambah Level
@@ -189,6 +205,67 @@
         const exact = v => v ? '^' + $.fn.dataTable.util.escapeRegex(v) + '$' : '';
         $('#filter-jenis').on('change', function () { table.column(2).search(exact(this.value), true, false).draw(); });
         $('#filter-status').on('change', function () { table.column(3).search(exact(this.value), true, false).draw(); });
+
+        @if ($canSync)
+        // ───────────── Sync dari WRS After Sales: cek koneksi → konfirmasi → sync → hasil ─────────────
+        const syncUrls = {
+            check: @json(route('aftersales.atpm.level_personel.sync_check')),
+            run: @json(route('aftersales.atpm.level_personel.sync')),
+        };
+        const esc = s => $('<div>').text(s ?? '').html();
+        const swalColor = () => getComputedStyle(document.body).getPropertyValue('--mz-ink').trim() || '#1b2027';
+        const errorMessage = err => err.response?.data?.message || 'Koneksi ke WRS After Sales terputus. Silakan coba lagi.';
+        // didOpen: matikan spinner sisa dialog "Mengecek koneksi" (bisa tertinggal jika respons datang sangat cepat)
+        const showError = (title, err) => Swal.fire({
+            icon: 'error', title, text: errorMessage(err), confirmButtonText: 'Tutup', confirmButtonColor: swalColor(),
+            didOpen: () => Swal.hideLoading(),
+        });
+
+        $('#btn-sync').on('click', function () {
+            Swal.fire({
+                title: 'Mengecek koneksi...',
+                text: 'Menghubungi database WRS After Sales.',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+            });
+            Swal.showLoading(); // langsung (bukan di didOpen) agar tidak menimpa dialog berikutnya
+
+            axios.get(syncUrls.check, { headers: { Accept: 'application/json' } })
+                .then(res => Swal.fire({
+                    icon: 'question',
+                    title: 'Terhubung ke WRS After Sales',
+                    html: `Ditemukan <b>${Number(res.data.total).toLocaleString('id-ID')}</b> level personel di WRS.<br>`
+                        + 'Level baru akan ditambahkan dan yang berubah diperbarui. Tidak ada data yang dihapus.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sync sekarang',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: swalColor(),
+                    showLoaderOnConfirm: true,
+                    allowOutsideClick: () => !Swal.isLoading(),
+                    preConfirm: () => axios.post(syncUrls.run, {}, {
+                        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', Accept: 'application/json' },
+                    }).then(r => r.data).catch(err => ({ failed: true, err })),
+                }))
+                .then(result => {
+                    if (!result || !result.isConfirmed) return;
+                    if (result.value.failed) {
+                        showError('Sync gagal', result.value.err);
+                        return;
+                    }
+                    const skipped = result.value.result?.skipped || [];
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Sync berhasil',
+                        html: esc(result.value.message)
+                            + (skipped.length ? `<div class="small text-muted mt-2">Dilewati: ${skipped.map(esc).join(', ')}</div>` : ''),
+                        confirmButtonText: 'OK',
+                        confirmButtonColor: swalColor(),
+                        didOpen: () => Swal.hideLoading(),
+                    }).then(() => window.location.reload());
+                })
+                .catch(err => showError('Tidak dapat terhubung', err));
+        });
+        @endif
 
         const modalEl = document.getElementById('modal-level');
         if (!modalEl) return;

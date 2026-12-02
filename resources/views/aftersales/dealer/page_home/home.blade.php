@@ -1,6 +1,6 @@
-@extends('aftersales.atpm.layouts.app')
+@extends('aftersales.dealer.layouts.app')
 
-@section('title', 'Home')
+@section('title', 'Home - After Sales Dealer')
 
 @section('navtop')
     {{ view('aftersales.dealer.layouts.navtop') }}
@@ -10,29 +10,15 @@
     {{ view('aftersales.dealer.layouts.sidebar') }}
 @endsection
 
-
-@php
-
-    $breadcrumbs = [
-        ['title' => 'Home', 'url' => '#']
-    ];
-@endphp
-
-
-
 @section('content')
-    <div class="content">
-        <div class="page-header">
-            <div class="page-title">Home</div>
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-0">
-                    @foreach ($breadcrumbs as $item)
-                        <li class="breadcrumb-item"><a href="{{ $item['url'] }}">{{ $item['title'] }}</a></li>
-                    @endforeach
-                </ol>
-            </nav>
-        </div>
-
-        
+    <div class="content afsel-ui">
+        {{-- $MenuDealer diisi view composer (menu RBAC Dealer sesuai role aktif) --}}
+        @include('aftersales.components.home', [
+            'portal' => 'Dealer',
+            'menus'  => $MenuDealer ?? collect(),
+            'can'    => $can,
+            'stats'  => $stats,
+            'sync'   => [],
+        ])
     </div>
 @endsection

@@ -46,6 +46,7 @@ class AfselDealerLevelPersonelSeeder extends Seeder
         ['level-personel.view',   'Lihat Level Personel After Sales'],
         ['level-personel.create', 'Tambah Level Personel After Sales'],
         ['level-personel.edit',   'Ubah Level Personel After Sales'],
+        ['level-personel.sync',   'Sync Level Personel After Sales dari WRS'],
     ];
 
     public function run(): void

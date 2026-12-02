@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /**
- * General Setting > Category Service > Cat Service Vehicle 2 (tblcategory_2_vehicles).
+ * Administration > Category Service > Cat Service Vehicle 2 (tblcategory_2_vehicles).
  * Tiap data terhubung ke Cat Service Vehicle 1 (fk_category_vehicles); field Jenis di form
  * (Customer Service Sales / Internal Service Sales) memfilter pilihan Cat Service Vehicle 1.
  * Kode baru diambil dari Document Numbering (table_name = tblcategory_2_vehicles).

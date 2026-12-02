@@ -38,23 +38,7 @@ class MenuAtpmAfterSalesSeeder extends Seeder
                 'date_created' => now()
             ]);
 
-            $atpm = MenuAtpmAfterSales::create([
-                'title' => 'ATPM',
-                'icon'  => 'bi bi-people',
-                'parent_id' => $admin->id,
-                'order' => 1,
-                'created_by' => '1',
-                'date_created' => now()
-            ]);
-
-                MenuAtpmAfterSales::create([
-                    'title' => 'User',
-                    'route' => 'aftersales.atpm.atpm_user',
-                    'parent_id' => $atpm->id,
-                    'order' => 1,
-                    'created_by' => '1',
-                    'date_created' => now()
-                ]);
+            // Administration > ATPM > User dihapus: user dikelola di Access Control > User Access
 
             MenuAtpmAfterSales::create([
                 'title' => 'Model Other',

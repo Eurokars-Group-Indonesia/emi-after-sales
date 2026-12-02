@@ -97,15 +97,23 @@
                         </thead>
                         <tbody>
                             @foreach ($steps as $i => $step)
-                                <tr data-step="{{ $step['code'] }}">
+                                <tr data-step="{{ $step['code'] }}" class="{{ $step['hold'] ? 'sw-step-hold' : '' }}">
                                     <td>{{ $i + 1 }}</td>
-                                    <td><strong>{{ $step['label'] ?? $step['code'] }}</strong> <span class="afsel-muted small">{{ $step['source'] ?? '' }} → {{ $step['target'] ?? '' }}</span></td>
+                                    <td>
+                                        <strong>{{ $step['label'] ?? $step['code'] }}</strong> <span class="afsel-muted small">{{ $step['source'] ?? '' }} → {{ $step['target'] ?? '' }}</span>
+                                        @if ($step['hold'])
+                                            <span class="sw-hold-tag" title="Ditahan: tidak ikut dijalankan saat sync (SYNC_WRS_HOLD_STEPS di .env)"><i class="bi bi-pause-circle"></i> HOLD</span>
+                                        @endif
+                                    </td>
                                     <td><code>{{ $step['legacy'] ?? '-' }}</code></td>
                                     <td class="text-center sw-step-live"><span class="afsel-muted">-</span></td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
+                    @if ($steps->contains('hold', true))
+                        <div class="form-text mt-1"><i class="bi bi-pause-circle"></i> <strong>HOLD</strong> = tabel ditahan, tidak ikut dijalankan saat sync (diatur di <code>SYNC_WRS_HOLD_STEPS</code> pada .env).</div>
+                    @endif
                 </div>
             </div>
             <div class="sw-active mt-3 {{ $active ? '' : 'd-none' }}" id="active-box" role="status" aria-live="polite">
@@ -193,6 +201,10 @@
     .afsel-ui .sw-dl dt { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--mz-muted); font-weight: 600; }
     .afsel-ui .sw-dl dd { margin-bottom: 10px; }
     .afsel-ui .sw-steps td, .afsel-ui .sw-steps th { font-size: 12.5px; vertical-align: middle; }
+    /* Step ditahan (config sync_wrs.hold_steps / SYNC_WRS_HOLD_STEPS) */
+    .afsel-ui .sw-steps tr.sw-step-hold > td { background: #fffaf0; }
+    .afsel-ui .sw-steps tr.sw-step-hold strong { color: var(--mz-muted); }
+    .afsel-ui .sw-hold-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 1px 8px; border-radius: 999px; background: #fff4e0; color: #9a5b00; border: 1px solid #f2dca4; }
     .afsel-ui .sw-active { background: #e6f0ff; color: #1f5fbf; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
     .afsel-ui .sw-spin { display: inline-block; animation: sw-spin 1.2s linear infinite; }
     @keyframes sw-spin { to { transform: rotate(360deg); } }

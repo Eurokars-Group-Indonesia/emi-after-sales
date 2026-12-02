@@ -80,7 +80,9 @@ php artisan schedule:list
 ```
 
 Menu **Jalankan Manual** tidak menjalankan sync di web request: ia membuat log `QUEUED` yang dieksekusi
-`sync-msi:run --queued` (scheduler tiap menit).
+`sync-msi:run --queued` (scheduler tiap menit). Di lokal Windows scheduler tidak jalan otomatis → jalankan
+`php artisan sync-msi:run --queued`. Perbedaan lokal (Windows) vs staging/production (Linux, Docker) ada di
+[SYNC_WRS_SALES.md › Scheduler per environment](SYNC_WRS_SALES.md#scheduler-per-environment).
 
 ## Docker / server
 
@@ -95,7 +97,10 @@ Menu **Jalankan Manual** tidak menjalankan sync di web request: ia membuat log `
 
 - Pantau status `PARTIAL` / `FAILED` dan kolom **Dilewati**. Penyebab umum: dealer / user WRS belum didaftarkan di MSI.
   Setelah didaftarkan, jadwal berikutnya otomatis mengirim ulang (last_update_csi belum maju).
-- Ubah filter CSI: update `tblsetting.filter_csi`. Kolom yang bisa dipakai: kolom hasil query di
+- Ubah filter CSI: tombol **Ubah** di kartu Informasi Job halaman Monitoring Sync MSI (permission `sync-msi.filter`).
+  Sebelum disimpan, filter ditolak jika berisi `;`, komentar, subquery / perintah SQL lain, lalu query sync di-`EXPLAIN`
+  (tidak dieksekusi) supaya kolom salah / salah ketik ketahuan. Setiap perubahan dicatat di log Laravel (`[sync-msi] filter_csi diubah`).
+  Kolom yang bisa dipakai: kolom hasil query di
   `App\Services\SyncMsi\CsiCustomerSource::query()` (mis. `type_customer`, `service_type`, `fk_model`, `tanggal_handover`, `dealer_wrs`).
 - Container restart di tengah sync → log tertinggal `RUNNING`; run berikutnya melepas lock otomatis setelah
   `SYNC_MSI_STALE_MINUTES` (30 menit), atau manual `--unlock`.

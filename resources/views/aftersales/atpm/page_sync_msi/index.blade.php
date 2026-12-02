@@ -90,12 +90,36 @@
                             @endif
                             <div class="afsel-muted small">dbo.members — insert / update saja, <strong>tanpa hapus data</strong>.</div>
                         </dd>
-                        <dt>Filter CSI (tblsetting.filter_csi)</dt>
+                        <dt class="d-flex align-items-center gap-2">
+                            Filter CSI (tblsetting.filter_csi)
+                            @if ($canFilter && $hasSetting)
+                                <button type="button" class="btn btn-sm btn-link p-0 sw-filter-edit-btn" id="btn-filter-edit">
+                                    <i class="bi bi-pencil-square"></i> Ubah
+                                </button>
+                            @endif
+                        </dt>
                         <dd class="mb-0">
-                            @if ($filterCsi)
-                                <code class="sw-filter">{{ $filterCsi }}</code>
-                            @else
-                                <span class="afsel-muted">- (tanpa filter)</span>
+                            <div id="filter-view">
+                                <code class="sw-filter {{ $filterCsi ? '' : 'd-none' }}" id="filter-code">{{ $filterCsi }}</code>
+                                <span class="afsel-muted {{ $filterCsi ? 'd-none' : '' }}" id="filter-empty">- (tanpa filter)</span>
+                            </div>
+                            @if ($canFilter && $hasSetting)
+                                <form id="form-filter" class="d-none" novalidate>
+                                    <label class="visually-hidden" for="filter-csi-input">Filter CSI</label>
+                                    <textarea class="form-control form-control-sm font-monospace sw-filter-input" id="filter-csi-input"
+                                        name="filter_csi" rows="5" maxlength="4000" spellcheck="false">{{ $filterCsi }}</textarea>
+                                    <div class="form-text">
+                                        Hanya kondisi WHERE (tanpa kata <code>where</code>), mis. <code>type_customer in ('OWNER','') and fk_model in ('101','102')</code>.
+                                        Kolom yang bisa dipakai: kolom hasil query sync (type_customer, service_type, fk_model, tanggal_handover, dealer_wrs, dst).
+                                        Filter dicek dulu ke database sebelum disimpan. Kosongkan = tanpa filter. Dipakai mulai sync berikutnya.
+                                    </div>
+                                    <div class="d-flex gap-2 mt-2">
+                                        <button type="button" class="btn-fi btn-fi-secondary btn-fi-sm" id="btn-filter-cancel">Batal</button>
+                                        <button type="button" class="btn-fi btn-fi-primary btn-fi-sm ms-auto" id="btn-filter-save">
+                                            <i class="bi bi-check-lg"></i> Simpan filter
+                                        </button>
+                                    </div>
+                                </form>
                             @endif
                         </dd>
                     </dl>
@@ -218,6 +242,8 @@
     .afsel-ui .sw-dl dt { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--mz-muted); font-weight: 600; }
     .afsel-ui .sw-dl dd { margin-bottom: 10px; }
     .afsel-ui .sw-filter { display: block; white-space: pre-wrap; word-break: break-word; font-size: 11.5px; background: var(--mz-bg-soft); border-radius: 6px; padding: 6px 8px; max-height: 110px; overflow: auto; }
+    .afsel-ui .sw-filter-input { font-size: 12px; }
+    .afsel-ui .sw-filter-edit-btn { font-size: 12px; text-transform: none; letter-spacing: 0; }
     .afsel-ui .sw-active { background: #e6f0ff; color: #1f5fbf; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
     .afsel-ui .sw-spin { display: inline-block; animation: sw-spin 1.2s linear infinite; }
     @keyframes sw-spin { to { transform: rotate(360deg); } }
@@ -242,7 +268,37 @@
             status: '{{ route('aftersales.atpm.sync_msi.status') }}',
             run: '{{ route('aftersales.atpm.sync_msi.run') }}',
             show: '{{ url('aftersales/atpm/utility/sync-msi/log') }}',
+            filter: '{{ route('aftersales.atpm.sync_msi.filter') }}',
         };
+
+        // ---------- Ubah Filter CSI ----------
+        let filterValue = @json($filterCsi ?? '');
+        function filterEdit(on) {
+            $('#filter-view').toggleClass('d-none', on);
+            $('#form-filter').toggleClass('d-none', !on);
+            $('#btn-filter-edit').toggleClass('d-none', on);
+            if (on) $('#filter-csi-input').val(filterValue).trigger('focus');
+        }
+        $('#btn-filter-edit').on('click', () => filterEdit(true));
+        $('#btn-filter-cancel').on('click', () => filterEdit(false));
+        $('#btn-filter-save').on('click', function () {
+            const value = $('#filter-csi-input').val().trim();
+            afselRequest({
+                url: urls.filter,
+                data: { filter_csi: value },
+                confirm: value
+                    ? 'Simpan Filter CSI? Filter ini dipakai mulai Sync MSI berikutnya.'
+                    : 'Kosongkan Filter CSI? Sync MSI berikutnya akan mengirim SEMUA customer di rentang tanggal tanpa filter.',
+                confirmIcon: value ? 'question' : 'warning',
+                reload: false,
+            }).then(r => {
+                if (!r) return;
+                filterValue = r.filter_csi || '';
+                $('#filter-code').text(filterValue).toggleClass('d-none', !filterValue);
+                $('#filter-empty').toggleClass('d-none', !!filterValue);
+                filterEdit(false);
+            });
+        });
         let defaults = { from: '{{ $defaultFrom }}', to: '{{ $defaultTo }}' };
 
         const table = $('#table-log').DataTable({

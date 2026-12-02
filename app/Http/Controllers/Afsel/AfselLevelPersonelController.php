@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Afsel;
 
 use App\Http\Controllers\Controller;
 use App\Models\Afsel\DealerLevelPersonel;
+use App\Services\Afsel\AfselSyncConnectionException;
+use App\Services\Afsel\LevelPersonelSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class AfselLevelPersonelController extends Controller
 {
-    public function index()
+    public function index(LevelPersonelSyncService $sync)
     {
         $levels = DealerLevelPersonel::query()
             ->orderByDesc('is_active')
@@ -28,7 +30,45 @@ class AfselLevelPersonelController extends Controller
             'jenisList' => DealerLevelPersonel::JENIS,
             'canCreate' => afsel_can('level-personel.create'),
             'canEdit'   => afsel_can('level-personel.edit'),
+            'canSync'   => afsel_can('level-personel.sync'),
+            'lastSync'  => $sync->lastSync(),
         ]);
+    }
+
+    /** Cek koneksi ke WRS After Sales sebelum sync (dipanggil tombol Sync). */
+    public function syncCheck(LevelPersonelSyncService $sync): JsonResponse
+    {
+        try {
+            $total = $sync->sourceCount();
+        } catch (AfselSyncConnectionException $e) {
+            return $this->fail($e->getMessage(), [], 503);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->fail('Data level personel di WRS After Sales tidak dapat dibaca. Silakan coba lagi.', [], 500);
+        }
+
+        return $this->ok('Terhubung ke WRS After Sales.', ['total' => $total]);
+    }
+
+    /** Sync dari WRS After Sales: insert data baru, update yang berubah, tanpa hapus data. */
+    public function sync(LevelPersonelSyncService $sync): JsonResponse
+    {
+        try {
+            $r = $sync->sync((string) session('user.id'));
+        } catch (AfselSyncConnectionException $e) {
+            return $this->fail($e->getMessage(), [], 503);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage(), [], 409);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->fail('Sync gagal. Silakan coba lagi.', [], 500);
+        }
+
+        return $this->ok(sprintf(
+            '%d baru, %d diperbarui, %d tidak berubah%s.',
+            $r['inserted'], $r['updated'], $r['unchanged'],
+            $r['skipped'] ? ', ' . count($r['skipped']) . ' dilewati' : ''
+        ), ['result' => $r]);
     }
 
     public function store(Request $request): JsonResponse

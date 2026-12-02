@@ -234,31 +234,92 @@
         @media(max-width:900px) {
 
             body {
-                overflow: auto;
+                overflow-x: hidden;
+                overflow-y: auto;
+                height: auto;
+                min-height: 100vh;
+                min-height: 100dvh;
             }
 
             .container {
-
                 height: auto;
-
-                padding: 60px 20px;
-
+                min-height: 100vh;
+                min-height: 100dvh;
+                padding: max(40px, env(safe-area-inset-top)) 16px 72px;
             }
 
+            header {
+                margin-bottom: 36px;
+            }
+
+            .logo {
+                width: 88px;
+                margin-bottom: 16px;
+            }
+
+            header h1 {
+                font-size: clamp(26px, 7.5vw, 44px);
+                letter-spacing: clamp(3px, 1.2vw, 6px);
+                line-height: 1.15;
+            }
+
+            /* Dua card berdampingan: kiri WRS Sales, kanan WRS After Sales */
             .menu {
-
-                flex-direction: column;
-
-                align-items: center;
-
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+                width: 100%;
+                max-width: 560px;
             }
 
             .card {
+                width: auto;
+                min-height: 150px;
+                padding: 22px 16px;
+                border-radius: 16px;
+                gap: 18px;
+            }
 
-                width: 100%;
+            .card h2 {
+                font-size: clamp(17px, 4.6vw, 24px);
+                line-height: 1.25;
+            }
 
-                max-width: 380px;
+            .card span {
+                font-size: 12.5px;
+            }
 
+            footer {
+                bottom: max(20px, env(safe-area-inset-bottom));
+                font-size: 12px;
+            }
+
+        }
+
+        @media(max-width:340px) {
+
+            .menu {
+                gap: 10px;
+            }
+
+            .card {
+                padding: 18px 12px;
+            }
+
+        }
+
+        /* Layar sentuh: tanpa efek melayang, beri umpan balik saat ditekan */
+        @media(hover:none) {
+
+            .card:hover {
+                transform: none;
+                box-shadow: 0 15px 35px rgba(0, 0, 0, .08);
+                border-color: rgba(0, 0, 0, .05);
+            }
+
+            .card:active {
+                transform: scale(.98);
+                border-color: #c00000;
             }
 
         }

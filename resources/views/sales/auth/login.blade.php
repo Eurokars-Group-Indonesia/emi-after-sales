@@ -280,6 +280,22 @@
         }
         .sl-note .bi { color: var(--sl-blue); font-size: 16px; margin-top: 1px; }
 
+        .sl-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 18px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--sl-muted);
+            text-decoration: none;
+            transition: color .15s;
+        }
+        .sl-back:hover { color: var(--sl-blue); }
+        .sl-back:hover .bi { transform: translateX(-3px); }
+        .sl-back .bi { transition: transform .15s; }
+        .sl-back:focus-visible { outline: 2px solid var(--sl-blue); outline-offset: 2px; border-radius: 4px; }
+
         .sl-footer { margin: 22px 0 0; text-align: center; font-size: 12.5px; color: var(--sl-muted); }
 
         /* ── Responsive ── */
@@ -360,6 +376,10 @@
     {{-- Login --}}
     <section class="sl-side">
         <div class="sl-card">
+            <a href="{{ route('wrs.connect') }}" class="sl-back">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali ke WRS Connect
+            </a>
+
             <div class="sl-card-head">
                 <div class="sl-card-icon" aria-hidden="true"><i class="bi bi-person-badge"></i></div>
                 <h2 class="sl-title">Selamat datang</h2>
@@ -401,6 +421,10 @@
                     <i class="bi bi-capslock-fill" aria-hidden="true"></i> Caps Lock aktif
                 </div>
 
+                {{-- Login Dealer sementara di-hide: semua login /sales sebagai ATPM.
+                     Untuk mengaktifkan lagi, hapus hidden input di bawah dan buka kembali blok pilihan ATPM/Dealer. --}}
+                <input type="hidden" name="login_as" value="atpm">
+                {{--
                 <span class="sl-label" id="login-as-label">Login sebagai</span>
                 @php $loginAs = old('login_as', 'atpm'); @endphp
                 <div class="sl-role" role="radiogroup" aria-labelledby="login-as-label">
@@ -411,10 +435,11 @@
                     </label>
                     <input type="radio" name="login_as" id="login-as-dealer" value="dealer" {{ $loginAs === 'dealer' ? 'checked' : '' }}>
                     <label for="login-as-dealer">
-                        <span class="sl-role-ico"><i class="bi bi-shop" aria-hidden="true"></i></span>
+                        <span class="sl-role-ico"><i class="bi bi-buildings" aria-hidden="true"></i></span>
                         <span class="sl-role-txt"><b>DEALER</b><small></small></span>
                     </label>
                 </div>
+                --}}
 
                 <button type="submit" class="sl-btn" id="btn-login">
                     <span>Login</span><i class="bi bi-arrow-right" aria-hidden="true"></i>

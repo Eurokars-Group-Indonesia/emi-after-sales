@@ -18,9 +18,14 @@ return new class extends Migration
     private const BY = 'SYSTEM-MIGRATION';
     private const T  = 'ms_afsel_atpm_menus';
 
+    /**
+     * Menu lama yang tidak ikut disalin (beserta grup induknya jika semua sub menunya dilewati).
+     * Administration > ATPM > User: user dikelola di Access Control > User Access (lihat 2026_11_24_000004).
+     */
+    private const SKIP_ROUTES = ['aftersales.atpm.atpm_user'];
+
     /** Permission menu per route (sama dengan AfselRbacSeeder & middleware route). */
     private const ROUTE_PERMISSION = [
-        'aftersales.atpm.atpm_user'                        => 'atpm-user.view',
         'aftersales.atpm.model_other'                      => 'model-other.view',
         'aftersales.atpm.utility.sync_index'               => 'sync-monitoring.view',
         'aftersales.atpm.vehicle_service_history'          => 'service-history.view',
@@ -36,7 +41,7 @@ return new class extends Migration
         }
 
         $now     = now();
-        $rows    = DB::table($legacy)->where('is_active', 1)->orderBy('id')->get()->keyBy('id');
+        $rows    = $this->withoutSkipped(DB::table($legacy)->where('is_active', 1)->orderBy('id')->get()->keyBy('id'));
         $map     = []; // legacy id => rbac id
         $created = [];
 
@@ -99,6 +104,24 @@ return new class extends Migration
     public function down(): void
     {
         // Perbaikan data, tidak di-rollback.
+    }
+
+    /** Buang menu SKIP_ROUTES, lalu grup (tanpa route) yang semua sub menunya ikut terbuang. */
+    private function withoutSkipped(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        $skip = $rows->filter(fn ($r) => in_array($r->route, self::SKIP_ROUTES, true))->keys()->all();
+
+        do {
+            $before = count($skip);
+            foreach ($rows as $id => $row) {
+                $children = $rows->filter(fn ($c) => (int) $c->parent_id === (int) $id)->keys();
+                if (!$row->route && $children->isNotEmpty() && $children->diff($skip)->isEmpty() && !in_array($id, $skip)) {
+                    $skip[] = $id;
+                }
+            }
+        } while (count($skip) !== $before);
+
+        return $rows->except($skip);
     }
 
     private function findMenu(object $row, ?int $parentId): ?object

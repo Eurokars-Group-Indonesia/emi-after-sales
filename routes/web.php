@@ -8,7 +8,6 @@ use App\Http\Controllers\AuthController;
 
 # AFTERSALES - ATPM
 use App\Http\Controllers\AfterSalesAtpmHomeController;
-use App\Http\Controllers\AfterSalesAtpmUserController;
 use App\Http\Controllers\AfterSalesAtpmReportRetentionController;
 use App\Http\Controllers\AfterSalesAtpmModelOtherController;
 use App\Http\Controllers\AfterSalesAtpmServiceHistoryController;
@@ -17,12 +16,16 @@ use App\Http\Controllers\AfterSalesAtpmServiceHistoryController;
 use App\Http\Controllers\Afsel\AfselRoleController;
 use App\Http\Controllers\Afsel\AfselPermissionController;
 use App\Http\Controllers\Afsel\AfselMenuController;
+use App\Http\Controllers\Afsel\AfselMenuAccessController;
 use App\Http\Controllers\Afsel\AfselUserAccessController;
 use App\Http\Controllers\Afsel\AfselLevelPersonelController;
+use App\Http\Controllers\Afsel\AfselVehicleMasterController;
 use App\Http\Controllers\Afsel\AfselDealerPersonelController;
 use App\Http\Controllers\Afsel\AfselDocumentNumberController;
 use App\Http\Controllers\Afsel\AfselSyncWrsController;
 use App\Http\Controllers\Afsel\AfselSyncMsiController;
+use App\Http\Controllers\Afsel\AfselServiceDashboardController;
+use App\Http\Controllers\Afsel\AfselSyncInitialAftersalesController;
 use App\Http\Controllers\Afsel\AfselSyncConnectionController;
 use App\Http\Controllers\Afsel\AfselCategoryVehicleController;
 use App\Http\Controllers\Afsel\AfselCategoryVehicle2Controller;
@@ -110,15 +113,15 @@ Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(func
         Route::put('aftersales/atpm/profile/password', [AtpmProfileController::class, 'updatePassword'])->name('aftersales.atpm.profile.password');
     });
 
-    ## ATPM User
-    Route::middleware('afsel.permission:atpm-user.view')->group(function () {
-        Route::get('aftersales/atpm/atpm-user', [AfterSalesAtpmUserController::class, 'index'])->name('aftersales.atpm.atpm_user');
-        Route::get('aftersales/atpm/atpm-user/datatable', [AfterSalesAtpmUserController::class, 'atpm_user_datatable'])->name('aftersales.atpm.atpm_user_datatable');
-    });
-    Route::get('aftersales/atpm/atpm-user/edit-menu-permission', [AfterSalesAtpmUserController::class, 'atpm_user_edit_menu_permission'])->name('aftersales.atpm.atpm_user_menu_permission')->middleware('afsel.permission:atpm-user.manage-access');
-    Route::get('aftersales/atpm/atpm-user/sync', [AfterSalesAtpmUserController::class, 'atpm_user_sync'])->name('aftersales.atpm.atpm_user_sync')->middleware('afsel.permission:atpm-user.sync');
+    ## ATPM User: halaman lama /aftersales/atpm/atpm-user dihapus. User ATPM & Dealer (termasuk sync dari WRS)
+    ## dikelola di Access Control > User Access (aftersales.atpm.access.users).
 
     // Model Other
+    // Administration > Vehicle > Model / Type / Color (read only, data hasil Sync WRS Sales)
+    Route::get('aftersales/atpm/vehicle/model', [AfselVehicleMasterController::class, 'model'])->name('aftersales.atpm.vehicle_model')->middleware('afsel.permission:vehicle-model.view');
+    Route::get('aftersales/atpm/vehicle/type', [AfselVehicleMasterController::class, 'type'])->name('aftersales.atpm.vehicle_type')->middleware('afsel.permission:vehicle-type.view');
+    Route::get('aftersales/atpm/vehicle/color', [AfselVehicleMasterController::class, 'color'])->name('aftersales.atpm.vehicle_color')->middleware('afsel.permission:vehicle-color.view');
+
     Route::middleware('afsel.permission:model-other.view')->group(function () {
         Route::get('aftersales/atpm/model-other', [AfterSalesAtpmModelOtherController::class, 'index'])->name('aftersales.atpm.model_other');
         Route::get('aftersales/atpm/model-other/datatable', [AfterSalesAtpmModelOtherController::class, 'atpm_model_other_datatable'])->name('aftersales.atpm.model_other_datatable');
@@ -134,6 +137,11 @@ Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(func
     Route::get('aftersales/atpm/personel/level-personel', [AfselLevelPersonelController::class, 'index'])->name('aftersales.atpm.level_personel')->middleware('afsel.permission:level-personel.view');
     Route::post('aftersales/atpm/personel/level-personel', [AfselLevelPersonelController::class, 'store'])->name('aftersales.atpm.level_personel.store')->middleware('afsel.permission:level-personel.create');
     Route::put('aftersales/atpm/personel/level-personel/{id}', [AfselLevelPersonelController::class, 'update'])->where('id', '[0-9]+')->name('aftersales.atpm.level_personel.update')->middleware('afsel.permission:level-personel.edit');
+    // Sync dari WRS After Sales (cek koneksi dulu, lalu sync)
+    Route::middleware(['afsel.permission:level-personel.view', 'afsel.permission:level-personel.sync', 'throttle:10,1'])->group(function () {
+        Route::get('aftersales/atpm/personel/level-personel/sync/check', [AfselLevelPersonelController::class, 'syncCheck'])->name('aftersales.atpm.level_personel.sync_check');
+        Route::post('aftersales/atpm/personel/level-personel/sync', [AfselLevelPersonelController::class, 'sync'])->name('aftersales.atpm.level_personel.sync');
+    });
 
     // Personel After Sales - Dealer Personel
     Route::middleware('afsel.permission:dealer-personel.view')->group(function () {
@@ -152,19 +160,25 @@ Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(func
         Route::put('aftersales/atpm/administration/document-number/{id}', [AfselDocumentNumberController::class, 'update'])->whereNumber('id')->name('aftersales.atpm.document_number.update');
     });
 
-    // General Setting - Category Service: Cat Service Vehicle 1 (tblcategory_vehicles)
+    // Administration - Category Service (URL tetap general-setting/... agar bookmark tidak rusak): Cat Service Vehicle 1 (tblcategory_vehicles)
     Route::get('aftersales/atpm/general-setting/category-service-vehicle-1', [AfselCategoryVehicleController::class, 'index'])->name('aftersales.atpm.category_vehicle_1')->middleware('afsel.permission:category-vehicle-1.view');
     Route::post('aftersales/atpm/general-setting/category-service-vehicle-1', [AfselCategoryVehicleController::class, 'store'])->name('aftersales.atpm.category_vehicle_1.store')->middleware(['afsel.permission:category-vehicle-1.view', 'afsel.permission:category-vehicle-1.create']);
     Route::put('aftersales/atpm/general-setting/category-service-vehicle-1/{id}', [AfselCategoryVehicleController::class, 'update'])->whereNumber('id')->name('aftersales.atpm.category_vehicle_1.update')->middleware(['afsel.permission:category-vehicle-1.view', 'afsel.permission:category-vehicle-1.edit']);
     Route::delete('aftersales/atpm/general-setting/category-service-vehicle-1/{id}', [AfselCategoryVehicleController::class, 'destroy'])->whereNumber('id')->name('aftersales.atpm.category_vehicle_1.destroy')->middleware(['afsel.permission:category-vehicle-1.view', 'afsel.permission:category-vehicle-1.delete']);
 
-    // General Setting - Category Service: Cat Service Vehicle 2 (tblcategory_2_vehicles)
+    // Administration - Category Service (URL tetap general-setting/... agar bookmark tidak rusak): Cat Service Vehicle 2 (tblcategory_2_vehicles)
     Route::get('aftersales/atpm/general-setting/category-service-vehicle-2', [AfselCategoryVehicle2Controller::class, 'index'])->name('aftersales.atpm.category_vehicle_2')->middleware('afsel.permission:category-vehicle-2.view');
     Route::post('aftersales/atpm/general-setting/category-service-vehicle-2', [AfselCategoryVehicle2Controller::class, 'store'])->name('aftersales.atpm.category_vehicle_2.store')->middleware(['afsel.permission:category-vehicle-2.view', 'afsel.permission:category-vehicle-2.create']);
     Route::put('aftersales/atpm/general-setting/category-service-vehicle-2/{id}', [AfselCategoryVehicle2Controller::class, 'update'])->whereNumber('id')->name('aftersales.atpm.category_vehicle_2.update')->middleware(['afsel.permission:category-vehicle-2.view', 'afsel.permission:category-vehicle-2.edit']);
     Route::delete('aftersales/atpm/general-setting/category-service-vehicle-2/{id}', [AfselCategoryVehicle2Controller::class, 'destroy'])->whereNumber('id')->name('aftersales.atpm.category_vehicle_2.destroy')->middleware(['afsel.permission:category-vehicle-2.view', 'afsel.permission:category-vehicle-2.delete']);
 
     // Vehicle History
+    Route::middleware('afsel.permission:service-dashboard.view')->group(function () {
+        Route::get('aftersales/atpm/vehicle/service-dashboard', [AfselServiceDashboardController::class, 'index'])->name('aftersales.atpm.vehicle_service_dashboard');
+        Route::get('aftersales/atpm/vehicle/service-dashboard/chart', [AfselServiceDashboardController::class, 'chart'])->name('aftersales.atpm.vehicle_service_dashboard.chart');
+        Route::get('aftersales/atpm/vehicle/service-dashboard/summary', [AfselServiceDashboardController::class, 'summary'])->name('aftersales.atpm.vehicle_service_dashboard.summary');
+        Route::get('aftersales/atpm/vehicle/service-dashboard/detail',[AfselServiceDashboardController::class, 'detail'])->name('aftersales.atpm.vehicle_service_dashboard.detail');
+    });
     Route::middleware('afsel.permission:service-history.view')->group(function () {
         Route::get('aftersales/atpm/vehicle/service-history', [AfterSalesAtpmServiceHistoryController::class, 'index'])->name('aftersales.atpm.vehicle_service_history');
         Route::get('aftersales/atpm/vehicle/service-history-datatable', [AfterSalesAtpmServiceHistoryController::class, 'service_history_datatable'])->name('aftersales.atpm.vehicle_service_history_datatable');
@@ -195,6 +209,16 @@ Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(func
         Route::get('aftersales/atpm/utility/sync-msi/log/{id}', [AfselSyncMsiController::class, 'show'])->whereNumber('id')->name('aftersales.atpm.sync_msi.show');
     });
     Route::post('aftersales/atpm/utility/sync-msi/run', [AfselSyncMsiController::class, 'run'])->name('aftersales.atpm.sync_msi.run')->middleware(['afsel.permission:sync-msi.view', 'afsel.permission:sync-msi.run']);
+    Route::post('aftersales/atpm/utility/sync-msi/filter', [AfselSyncMsiController::class, 'updateFilter'])->name('aftersales.atpm.sync_msi.filter')->middleware(['afsel.permission:sync-msi.view', 'afsel.permission:sync-msi.filter']);
+
+    // Monitoring Sync - Sync Initial After Sales (WRS After Sales → WRS Connect, TRUNCATE + INSERT, manual sekali jalan)
+    Route::middleware('afsel.permission:sync-initial-aftersales.view')->group(function () {
+        Route::get('aftersales/atpm/utility/sync-initial-aftersales', [AfselSyncInitialAftersalesController::class, 'index'])->name('aftersales.atpm.sync_initial_aftersales');
+        Route::get('aftersales/atpm/utility/sync-initial-aftersales/datatable', [AfselSyncInitialAftersalesController::class, 'datatable'])->name('aftersales.atpm.sync_initial_aftersales.datatable');
+        Route::get('aftersales/atpm/utility/sync-initial-aftersales/status', [AfselSyncInitialAftersalesController::class, 'status'])->name('aftersales.atpm.sync_initial_aftersales.status');
+        Route::get('aftersales/atpm/utility/sync-initial-aftersales/log/{id}', [AfselSyncInitialAftersalesController::class, 'show'])->whereNumber('id')->name('aftersales.atpm.sync_initial_aftersales.show');
+    });
+    Route::post('aftersales/atpm/utility/sync-initial-aftersales/run', [AfselSyncInitialAftersalesController::class, 'run'])->name('aftersales.atpm.sync_initial_aftersales.run')->middleware(['afsel.permission:sync-initial-aftersales.view', 'afsel.permission:sync-initial-aftersales.run']);
 
     // Utility - Koneksi Database Sync (tanpa hapus)
     Route::get('aftersales/atpm/utility/sync-connection', [AfselSyncConnectionController::class, 'index'])->name('aftersales.atpm.sync_connection')->middleware('afsel.permission:sync-connection.view');
@@ -245,9 +269,21 @@ Route::middleware(['check.session', 'role.atpm', 'afsel.auth:atpm'])->group(func
             Route::delete('menus/{id}', [AfselMenuController::class, 'destroy'])->whereNumber('id')->name('menus.destroy');
         });
 
+        // Access Configuration (Per Role / Per User / Preview) — sama dengan Sales
+        Route::middleware('afsel.permission:rbac.menu-access.manage')->group(function () {
+            Route::get('menu-access', [AfselMenuAccessController::class, 'index'])->name('menu-access');
+            Route::post('menu-access/role', [AfselMenuAccessController::class, 'syncRole'])->name('menu-access.role.sync');
+            Route::get('menu-access/users', [AfselMenuAccessController::class, 'users'])->name('menu-access.users');
+            Route::get('menu-access/user/{kdUser}', [AfselMenuAccessController::class, 'userAccess'])->where('kdUser', '[A-Za-z0-9._\-]+')->name('menu-access.user');
+            Route::post('menu-access/user/{kdUser}', [AfselMenuAccessController::class, 'syncUser'])->where('kdUser', '[A-Za-z0-9._\-]+')->name('menu-access.user.sync');
+        });
+
         Route::middleware('afsel.permission:rbac.user-role.manage')->group(function () {
             Route::get('users', [AfselUserAccessController::class, 'index'])->name('users');
             Route::get('users/datatable', [AfselUserAccessController::class, 'datatable'])->name('users.datatable');
+            // Sync user ATPM / Dealer dari WRS After Sales (?type=atpm|dealer)
+            Route::post('users/sync', [AfselUserAccessController::class, 'sync'])->name('users.sync')
+                ->middleware(['afsel.permission:rbac.user.sync', 'throttle:5,1']);
             // Tambah / ubah data user di luar sync WRS
             Route::middleware('afsel.permission:rbac.user.manage')->group(function () {
                 Route::post('users', [AfselUserAccessController::class, 'store'])->name('users.store');
