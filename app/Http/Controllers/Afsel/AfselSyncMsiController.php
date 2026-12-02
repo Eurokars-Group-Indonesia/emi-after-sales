@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Afsel;
 
 use App\Http\Controllers\Controller;
+use App\Services\SyncMsi\CsiCustomerSource;
 use App\Services\SyncMsi\SyncMsiRunner;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -18,6 +22,16 @@ class AfselSyncMsiController extends Controller
 {
     /** Maksimal baris detail yang dikirim ke modal. */
     private const DETAIL_LIMIT = 500;
+
+    private const FILTER_MAX = 4000;
+
+    /** Kata yang tidak boleh ada di filter_csi (di luar string literal): subquery, DML/DDL, fungsi berbahaya. */
+    private const FILTER_BLOCKED = [
+        'select', 'insert', 'update', 'delete', 'replace', 'merge', 'drop', 'alter', 'truncate', 'create', 'rename',
+        'grant', 'revoke', 'union', 'into', 'outfile', 'dumpfile', 'load_file', 'sleep', 'benchmark', 'call', 'exec',
+        'execute', 'prepare', 'handler', 'lock', 'unlock', 'set', 'do', 'information_schema', 'performance_schema',
+        'mysql', 'sys', 'get_lock', 'release_lock',
+    ];
 
     public function __construct(private SyncMsiRunner $runner)
     {
@@ -41,6 +55,7 @@ class AfselSyncMsiController extends Controller
             'hasSetting'  => (bool) $setting,
             'canRun'      => afsel_can('sync-msi.run'),
             'canConn'     => afsel_can('sync-connection.view'),
+            'canFilter'   => afsel_can('sync-msi.filter'),
         ]);
     }
 
@@ -159,6 +174,80 @@ class AfselSyncMsiController extends Controller
                 . '. Scheduler akan menjalankannya dalam ±1 menit.',
             'errors'  => '',
         ]);
+    }
+
+    /**
+     * Ubah tblsetting.filter_csi. Nilai ini ditempel apa adanya ke WHERE query Sync MSI, jadi:
+     *  - hanya potongan kondisi (tanpa ; komentar, subquery, atau perintah lain), dicek setelah isi string '...' dibuang;
+     *  - query sync lengkap dengan filter baru di-EXPLAIN dulu (tidak dieksekusi) → salah ketik / kolom tidak ada ditolak.
+     */
+    public function updateFilter(Request $request, CsiCustomerSource $source): JsonResponse
+    {
+        $request->validate([
+            'filter_csi' => ['nullable', 'string', 'max:' . self::FILTER_MAX],
+        ], [
+            'filter_csi.max' => 'Filter CSI maksimal ' . number_format(self::FILTER_MAX) . ' karakter.',
+        ]);
+
+        if (!DB::table('tblsetting')->exists()) {
+            return response()->json(['status' => false, 'message' => 'tblsetting masih kosong. Jalankan TblSettingSeeder dulu.', 'errors' => ''], 422);
+        }
+
+        $filter = $source->normalizeFilter($request->input('filter_csi'));
+
+        if ($filter !== '') {
+            if ($error = $this->unsafeFilter($filter)) {
+                return response()->json(['status' => false, 'message' => $error, 'errors' => ''], 422);
+            }
+
+            [$sql, $bindings] = $source->query(now(), now(), now()->subMonth(), $filter);
+            try {
+                DB::select('explain ' . $sql, $bindings);
+            } catch (QueryException $e) {
+                $msg = $e->getPrevious()?->getMessage() ?? $e->getMessage();
+
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Filter CSI tidak valid: ' . Str::limit(preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $msg), 300),
+                    'errors'  => '',
+                ], 422);
+            }
+        }
+
+        $old = $this->runner->setting()?->filter_csi;
+        DB::table('tblsetting')->update(['filter_csi' => $filter !== '' ? $filter : null]);
+
+        Log::info('[sync-msi] filter_csi diubah', [
+            'by'  => session('user.id') ?: 'unknown',
+            'old' => $old,
+            'new' => $filter !== '' ? $filter : null,
+        ]);
+
+        return response()->json([
+            'status'     => true,
+            'message'    => $filter !== '' ? 'Filter CSI disimpan. Dipakai mulai sync berikutnya.' : 'Filter CSI dikosongkan: sync berikutnya tanpa filter.',
+            'filter_csi' => $filter !== '' ? $filter : null,
+            'errors'     => '',
+        ]);
+    }
+
+    /** @return string|null pesan error jika filter berisi sesuatu selain kondisi WHERE biasa */
+    private function unsafeFilter(string $filter): ?string
+    {
+        // Isi string literal ('OWNER', 'MAINTENANCE', ...) tidak ikut dicek
+        $code = (string) preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", "''", $filter);
+
+        if (substr_count($code, "'") % 2 !== 0) {
+            return 'Filter CSI tidak valid: tanda petik tunggal (\') tidak berpasangan.';
+        }
+        if (preg_match('/;|--|#|\/\*|\*\/|`|"/', $code, $m)) {
+            return "Filter CSI tidak boleh mengandung \"{$m[0]}\". Isi hanya kondisi, mis. type_customer in ('OWNER') and fk_model in ('101').";
+        }
+        if (preg_match('/\b(' . implode('|', self::FILTER_BLOCKED) . ')\b/i', $code, $m)) {
+            return 'Filter CSI tidak boleh mengandung "' . strtolower($m[1]) . '". Isi hanya kondisi pada kolom hasil query sync.';
+        }
+
+        return null;
     }
 
     private function summary(): array

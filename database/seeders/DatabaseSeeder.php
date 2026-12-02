@@ -22,9 +22,11 @@ class DatabaseSeeder extends Seeder
             //  - Sales ATPM  : migration 2026_11_06_000006 (ms_sales_atpm_*)
             // Seeder menu lama (MenuAtpmAfterSalesSeeder, MenuDealerSeeder, SalesAtpmMasterMenuSeeder, MenuAtpmSalesSeeder) tidak dipakai lagi.
             AfselRbacSeeder::class,
+            AfselAdminUserSeeder::class,   // user ATPM admin_aftersales (Super Admin)
             SalesAtpmRbacMenuSeeder::class,
             SalesAtpmMasterPermissionSeeder::class,
             TblSettingSeeder::class,
+            FakturLogDocumentNumberSeeder::class,   // Document Numbering tblfaktur_log
         ]);
     }
 }

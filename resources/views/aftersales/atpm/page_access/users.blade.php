@@ -49,8 +49,15 @@
                 <option value="inactive">Inactive</option>
             </select>
             <button type="button" id="btn-reset" class="btn-fi btn-fi-secondary btn-fi-sm">Reset</button>
+            {{-- Sync dari WRS: hanya After Sales (controller Sales tidak mengirim $canSync) --}}
+            @if ($canSync ?? false)
+                <button type="button" id="btn-sync-user" class="btn-fi btn-fi-warning btn-fi-sm afsel-push"
+                        title="Ambil user {{ $typeLabel }} terbaru dari WRS After Sales">
+                    <i class="bi bi-arrow-repeat"></i> Sync User {{ $type === 'dealer' ? 'Dealer' : 'ATPM' }}
+                </button>
+            @endif
             @if ($canManageUser)
-                <button type="button" id="btn-add-user" class="btn-fi btn-fi-primary btn-fi-sm afsel-push">
+                <button type="button" id="btn-add-user" class="btn-fi btn-fi-primary btn-fi-sm {{ ($canSync ?? false) ? '' : 'afsel-push' }}">
                     <i class="bi bi-plus-lg"></i> Tambah User
                 </button>
             @endif
@@ -63,7 +70,8 @@
             <table id="user-table" class="table table-hover" style="width:100%">
                 <thead>
                     <tr>
-                        <th>User</th>
+                        <th>Nama</th>
+                        <th>Username</th>
                         <th>Email</th>
                         @if ($type === 'dealer')
                             <th>Dealer</th>
@@ -183,10 +191,10 @@
                         <span>
                             <span class="fw-semibold">${esc(v)}</span>
                             ${r.is_local ? '<span class="afsel-tag is-soft-red ms-1" title="Dibuat manual, bukan dari sync WRS">MANUAL</span>' : ''}
-                            <span class="afsel-sub">${esc(r.username)}</span>
                         </span>
                     </div>`,
             },
+            { data: 'username', name: 'u.username', render: v => v ? esc(v) : '<span class="afsel-muted">-</span>' },
             { data: 'email', name: 'u.email', render: v => v ? esc(v) : '<span class="afsel-muted">-</span>' },
         ];
         if (type === 'dealer') {
@@ -271,6 +279,18 @@
             setNoRole(false);
             reload();
         });
+
+        @if ($canSync ?? false)
+        $('#btn-sync-user').on('click', function () {
+            afselRequest({
+                url: @json(route($acx['route'] . 'users.sync')),
+                data: { type },
+                confirm: `Sync user ${type === 'dealer' ? 'Dealer' : 'ATPM'} dari WRS After Sales? `
+                    + 'User baru ditambahkan, user lama hanya diperbarui jika ada perubahan. Password dan role tidak diubah.',
+                reload: true,
+            });
+        });
+        @endif
 
         if (!canManageUser) return;
 

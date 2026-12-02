@@ -58,9 +58,40 @@ class SalesAtpmRbacMenuSeeder extends Seeder
     {
         $created = $this->seed($this->menus(), null);
 
+        $this->seedUserRoleMenus($rbac);
+
         $rbac->flushCache('atpm');
 
         $this->command?->info("SalesAtpmRbacMenuSeeder: {$created} menu baru ditambahkan.");
+    }
+
+    /**
+     * Role "user" sudah punya semua permission fitur (migration 2026_11_20_000002), tapi belum punya menu,
+     * sehingga di database baru sidebar user Sales ATPM kosong. Beri menu Home + menu fitur yang permission-nya
+     * dimiliki role (beserta parent-nya). Hanya jika role belum punya menu sama sekali, supaya pengaturan admin
+     * di Access Configuration tidak ditimpa.
+     */
+    private function seedUserRoleMenus(SalesRbacService $rbac): void
+    {
+        $roleId = DB::table($rbac->table('atpm', 'roles'))->where('slug', 'user')->value('id');
+        if (!$roleId || DB::table($rbac->table('atpm', 'menu_roles'))->where('role_id', $roleId)->exists()) {
+            return;
+        }
+
+        $perms = DB::table($rbac->table('atpm', 'role_permissions') . ' as rp')
+            ->join($rbac->table('atpm', 'permissions') . ' as p', 'p.id', '=', 'rp.permission_id')
+            ->where('rp.role_id', $roleId)
+            ->pluck('p.slug')
+            ->all();
+
+        $menuIds = DB::table(self::TABLE)
+            ->where('is_active', true)
+            ->whereNotNull('route_name')
+            ->where(fn ($q) => $q->whereNull('permission_slug')->orWhereIn('permission_slug', $perms))
+            ->pluck('id')
+            ->all();
+
+        $rbac->syncRoleMenus('atpm', (int) $roleId, $rbac->withMenuAncestors('atpm', $menuIds), self::BY);
     }
 
     private function seed(array $items, ?int $parentId): int

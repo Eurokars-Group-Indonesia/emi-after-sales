@@ -44,3 +44,11 @@ Schedule::command('sync-msi:run --queued')
     ->withoutOverlapping((int) ceil(config('sync_msi.lock_seconds', 14400) / 60))
     ->runInBackground()
     ->description('Sync MSI: antrean manual');
+
+// Sync Initial After Sales (WRS After Sales → WRS Connect, TRUNCATE + INSERT): hanya dari tombol di menu
+// System Setup > Monitoring Sync > Sync Initial After Sales. Tidak ada jadwal otomatis, hanya antrean manual.
+Schedule::command('sync-initial-aftersales:run --queued')
+    ->everyMinute()
+    ->withoutOverlapping((int) ceil(config('sync_initial_aftersales.lock_seconds', 28800) / 60))
+    ->runInBackground()
+    ->description('Sync Initial After Sales: antrean manual');

@@ -80,31 +80,17 @@ class AuthController extends Controller
             
             $response = $api->login($username, $password, $loginAs);
 
-            // dd($response);
             // Gagal jika response kosong atau bukan SUCCESS
             if (empty($response) || ($response['code'] ?? null) !== 200 || ($response['status'] ?? '') !== 'SUCCESS') {
-
-                if($response['message']=='NOT_FOUND')
-                {
-                    $responseMessage = 'Username Not Found';
-                }
-                else if($response['message']=='AUTHENTICATION_FAILED')
-                {
-                    $responseMessage = 'Username or Password is wrong';
-                }
-                else 
-                {
-                    $responseMessage = '';
-                }
-
-
-
-                return back()->withErrors([
-                    'login' => $responseMessage ?? 'Login gagal.'
-                ]);
+                return back()->withInput($request->only('username', 'login_as'))
+                    ->withErrors(['login' => $this->apiLoginErrorMessage($response)]);
             }
 
             $user = $response['data'];
+
+            // Cegah session fixation
+            $request->session()->flush();
+            $request->session()->regenerate();
 
             if ($loginAs === 'atpm') {
                 session([
@@ -299,32 +285,18 @@ class AuthController extends Controller
         try {
             
             $response = $api->login($username, $password, $loginAs);
-            // dd($response);
 
             // Gagal jika response kosong atau bukan SUCCESS
             if (empty($response) || ($response['code'] ?? null) !== 200 || ($response['status'] ?? '') !== 'SUCCESS') {
-
-                if($response['message']=='NOT_FOUND')
-                {
-                    $responseMessage = 'Username Not Found';
-                }
-                else if($response['message']=='AUTHENTICATION_FAILED')
-                {
-                    $responseMessage = 'Username or Password is wrong';
-                }
-                else 
-                {
-                    $responseMessage = '';
-                }
-
-                return back()->withErrors([
-                    'login' => $responseMessage ?? 'Login gagal.'
-                ]);
+                return back()->withInput($request->only('username', 'login_as'))
+                    ->withErrors(['login' => $this->apiLoginErrorMessage($response)]);
             }
 
-            
-
             $user = $response['data'];
+
+            // Cegah session fixation
+            $request->session()->flush();
+            $request->session()->regenerate();
 
             if ($loginAs === 'atpm') {
                 session([
@@ -497,15 +469,38 @@ class AuthController extends Controller
 
     public function aftersalesLogout(Request $request)
     {
-        $request->session()->flush();
+        $this->destroySession($request);
         return redirect()->route('loginAfterSales');
     }
 
 
     public function salesLogout(Request $request)
     {
-        $request->session()->flush();
+        $this->destroySession($request);
         return redirect()->route('loginSales');
+    }
+
+    /**
+     * Hapus seluruh data session, ganti session ID, dan buat ulang token CSRF.
+     */
+    private function destroySession(Request $request): void
+    {
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+    }
+
+    /**
+     * Pesan error login dari response API_SERVICE lama (driver api).
+     */
+    private function apiLoginErrorMessage(mixed $response): string
+    {
+        $message = is_array($response) ? ($response['message'] ?? null) : null;
+
+        return match ($message) {
+            'NOT_FOUND'             => 'Username Not Found',
+            'AUTHENTICATION_FAILED' => 'Username or Password is wrong',
+            default                 => 'Login gagal. Silakan coba lagi.',
+        };
     }
 
 

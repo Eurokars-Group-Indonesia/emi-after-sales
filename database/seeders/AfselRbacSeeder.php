@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\DB;
  *
  *   php artisan db:seed --class=AfselRbacSeeder
  *
- * Menu diambil dari menu lama (ms_menu_aftersales_atpm & menu_dealer).
+ * Menu, permission & role ATPM / Dealer sama dengan snapshot database local di migration
+ * 2026_12_02_000001_sync_afsel_rbac_menu_permission_snapshot (staging / production cukup `php artisan migrate`).
+ * Jika menu / permission diubah, ubah juga migration snapshot (atau buat migration baru) supaya tetap sama.
  * Mapping role → permission & menu diisi lengkap saat role baru dibuat.
  * Untuk role lama dengan definisi '*', hanya permission / menu BARU yang ditambahkan.
  */
@@ -130,19 +132,35 @@ class AfselRbacSeeder extends Seeder
         return [
             'permissions' => [
                 // [slug, nama, group]
-                ['atpm-user.view',            'Lihat User ATPM',              'Administration'],
-                ['atpm-user.sync',            'Sync User ATPM dari WRS',      'Administration'],
-                ['atpm-user.manage-access',   'Atur Menu & Permission User',  'Administration'],
+                // atpm-user.* dihapus bersama halaman /aftersales/atpm/atpm-user (lihat 2026_11_24_000005);
+                // user & sync dikelola di Access Control > User Access (rbac.user-role.manage, rbac.user.sync)
+                // document-number.*, sync-wrs.*, sync-connection.*, sync-msi.* juga dibuat migration 2026_11_11_000003, 2026_11_17_000006 & 2026_11_18_000005
+                ['document-number.view',      'Lihat Document Numbering',     'Administration'],
+                ['document-number.manage',    'Kelola Document Numbering',    'Administration'],
+                ['sync-wrs.view',             'Lihat Monitoring Sync WRS Sales', 'Utility'],
+                ['sync-wrs.run',              'Jalankan Sync WRS Sales',      'Utility'],
+                ['sync-connection.view',      'Lihat Koneksi Database Sync',  'Utility'],
+                ['sync-connection.manage',    'Kelola Koneksi Database Sync', 'Utility'],
+                ['sync-msi.view',             'Lihat Monitoring Sync MSI',    'Utility'],
+                ['sync-msi.run',              'Jalankan Sync MSI',            'Utility'],
+                ['sync-msi.filter',           'Ubah Filter CSI Sync MSI',     'Utility'],   // juga migration 2026_12_01_000007
+                ['sync-initial-aftersales.view', 'Lihat Sync Initial After Sales',    'Utility'],
+                ['sync-initial-aftersales.run',  'Jalankan Sync Initial After Sales', 'Utility'],
                 ['model-other.view',          'Lihat Model Other',            'Administration'],
                 ['model-other.create',        'Tambah Model Other',           'Administration'],
                 ['model-other.edit',          'Ubah Model Other',             'Administration'],
                 ['sync-monitoring.view',      'Lihat Sync Monitoring',        'Administration'],
                 ['service-history.view',      'Lihat Service History',        'Vehicle'],
+                ['service-dashboard.view',    'Lihat Dashboard Vehicle Service', 'Vehicle'],   // juga migration 2026_12_01_000008
+                ['vehicle-model.view',        'Lihat Master Model (tblmodel)', 'Vehicle'],
+                ['vehicle-type.view',         'Lihat Master Type (tbltype)',   'Vehicle'],
+                ['vehicle-color.view',        'Lihat Master Color (tblcolor)', 'Vehicle'],
                 ['report-retention.view',     'Lihat Retention Report',       'Reports'],
                 ['report-retention-old.view', 'Lihat Retention Report Old',   'Reports'],
                 ['level-personel.view',       'Lihat Level Personel After Sales',  'Personel After Sales'],
                 ['level-personel.create',     'Tambah Level Personel After Sales', 'Personel After Sales'],
                 ['level-personel.edit',       'Ubah Level Personel After Sales',   'Personel After Sales'],
+                ['level-personel.sync',       'Sync Level Personel After Sales dari WRS', 'Personel After Sales'],
                 ['dealer-personel.view',      'Lihat Dealer Personel After Sales', 'Personel After Sales'],
                 ['dealer-personel.sync',      'Sync Dealer Personel dari WRS',     'Personel After Sales'],
                 ['dealer-personel.edit',      'Ubah Active & Black List EMI Dealer Personel', 'Personel After Sales'],
@@ -159,39 +177,61 @@ class AfselRbacSeeder extends Seeder
                 ['rbac.menu.manage',          'Kelola Menu',                  'RBAC'],
                 ['rbac.user-role.manage',     'Kelola Role User',             'RBAC'],
                 ['rbac.user.manage',          'Tambah & Ubah Data User',      'RBAC'],
+                ['rbac.menu-access.manage',   'Kelola Access Configuration (menu per role & per user)', 'RBAC'],
+                ['rbac.user.sync',            'Sync User ATPM & Dealer dari WRS', 'RBAC'],
             ],
 
-            // Diambil dari ms_menu_aftersales_atpm
+            // Susunan menu terbaru (sama dengan migration 2026_12_02_000001_sync_afsel_rbac_menu_permission_snapshot).
+            // Urutan: parent selalu lebih dulu dari child. sort_order kembar diurutkan sidebar berdasarkan label.
             'menus' => [
-                ['name' => 'home',                 'label' => 'Home',                 'route' => 'aftersales.atpm.home',                       'icon' => 'bi bi-house-fill',     'order' => 1],
-                ['name' => 'administration',       'label' => 'Administration',                                                                'icon' => 'bi bi-building',       'order' => 2],
-                ['name' => 'administration.atpm',  'label' => 'ATPM',                 'parent' => 'administration',                            'icon' => 'bi bi-people',         'order' => 1],
-                ['name' => 'administration.atpm.user', 'label' => 'User',             'parent' => 'administration.atpm', 'route' => 'aftersales.atpm.atpm_user', 'order' => 1, 'permission' => 'atpm-user.view'],
-                ['name' => 'administration.model-other', 'label' => 'Model Other',    'parent' => 'administration', 'route' => 'aftersales.atpm.model_other', 'order' => 2, 'permission' => 'model-other.view'],
-                ['name' => 'administration.sync-monitoring', 'label' => 'Sync Monitoring', 'parent' => 'administration', 'route' => 'aftersales.atpm.utility.sync_index', 'order' => 3, 'permission' => 'sync-monitoring.view'],
-                ['name' => 'vehicle',              'label' => 'Vehicle',                                                                       'icon' => 'bi bi-car-front',      'order' => 3],
-                ['name' => 'vehicle.service-history', 'label' => 'Service History',   'parent' => 'vehicle', 'route' => 'aftersales.atpm.vehicle_service_history', 'order' => 1, 'permission' => 'service-history.view'],
-                ['name' => 'reports',              'label' => 'Reports',                                                                       'icon' => 'bi bi-bar-chart-fill', 'order' => 4],
-                ['name' => 'reports.retention-old', 'label' => 'Retention Report Old', 'parent' => 'reports', 'route' => 'aftersales.atpm.report.service-retention-old', 'order' => 1, 'permission' => 'report-retention-old.view'],
-                ['name' => 'reports.retention',    'label' => 'Retention Report',     'parent' => 'reports', 'route' => 'aftersales.atpm.report.service-retention', 'order' => 2, 'permission' => 'report-retention.view'],
+                ['name' => 'home', 'label' => 'Home', 'route' => 'aftersales.atpm.home', 'icon' => 'bi bi-house-fill', 'order' => 1],
 
-                // Personel After Sales
-                ['name' => 'personel-after-sales',      'label' => 'Personel After Sales',                                                         'icon' => 'bi bi-person-badge-fill', 'order' => 5],
-                ['name' => 'level-personel-aftersales', 'label' => 'Level Personel After Sales', 'parent' => 'personel-after-sales', 'route' => 'aftersales.atpm.level_personel', 'order' => 1, 'permission' => 'level-personel.view'],
-                ['name' => 'dealer-personel-aftersales', 'label' => 'Dealer Personel After Sales', 'parent' => 'personel-after-sales', 'route' => 'aftersales.atpm.dealer_personel', 'order' => 2, 'permission' => 'dealer-personel.view'],
+                // System Setup > Access Control (RBAC ATPM & Dealer), Monitoring Sync (+ Koneksi Database Sync), Document Numbering
+                ['name' => 'afsel.atpm.system-setup',    'label' => 'System Setup',   'icon' => 'bi bi-gear', 'order' => 2],
+                ['name' => 'access-control',             'label' => 'Access Control', 'parent' => 'afsel.atpm.system-setup', 'icon' => 'bi bi-shield-lock', 'order' => 1],
+                ['name' => 'access-control.users',       'label' => 'User Access',          'parent' => 'access-control', 'route' => 'aftersales.atpm.access.users',       'order' => 1, 'permission' => 'rbac.user-role.manage'],
+                ['name' => 'access-control.roles',       'label' => 'Role',                 'parent' => 'access-control', 'route' => 'aftersales.atpm.access.roles',       'order' => 2, 'permission' => 'rbac.role.manage'],
+                ['name' => 'access-control.permissions', 'label' => 'Permission',           'parent' => 'access-control', 'route' => 'aftersales.atpm.access.permissions', 'order' => 3, 'permission' => 'rbac.permission.manage'],
+                ['name' => 'access-control.menus',       'label' => 'Menu',                 'parent' => 'access-control', 'route' => 'aftersales.atpm.access.menus',       'order' => 4, 'permission' => 'rbac.menu.manage'],
+                ['name' => 'access-control.menu-access', 'label' => 'Access Configuration', 'parent' => 'access-control', 'route' => 'aftersales.atpm.access.menu-access', 'order' => 5, 'permission' => 'rbac.menu-access.manage'],
+                ['name' => 'monitoring-sync',                     'label' => 'Monitoring Sync', 'parent' => 'afsel.atpm.system-setup', 'icon' => 'bi bi-arrow-repeat', 'order' => 2],
+                ['name' => 'monitoring.sync.wrs-sales',           'label' => 'Sync WRS Sales',  'parent' => 'monitoring-sync', 'order' => 1],
+                ['name' => 'monitoring.sync.wrs-sales.inventory', 'label' => 'Sync Inventory',  'parent' => 'monitoring.sync.wrs-sales', 'route' => 'aftersales.atpm.sync_wrs.inventory', 'order' => 1, 'permission' => 'sync-wrs.view'],
+                ['name' => 'monitoring.sync.wrs-sales.faktur',    'label' => 'Sync Faktur',     'parent' => 'monitoring.sync.wrs-sales', 'route' => 'aftersales.atpm.sync_wrs.faktur',    'order' => 2, 'permission' => 'sync-wrs.view'],
+                ['name' => 'monitoring.sync.msi',                 'label' => 'Sync MSI (CSI)',  'parent' => 'monitoring-sync', 'route' => 'aftersales.atpm.sync_msi', 'order' => 3, 'permission' => 'sync-msi.view'],
+                ['name' => 'monitoring.sync.initial-aftersales',  'label' => 'Sync Initial After Sales', 'parent' => 'monitoring-sync', 'route' => 'aftersales.atpm.sync_initial_aftersales', 'order' => 1, 'permission' => 'sync-initial-aftersales.view'],
+                ['name' => 'utility.sync-connection',             'label' => 'Koneksi Database Sync', 'parent' => 'monitoring-sync', 'route' => 'aftersales.atpm.sync_connection', 'order' => 4, 'permission' => 'sync-connection.view'],
+                ['name' => 'administration.document-number', 'label' => 'Document Numbering',    'parent' => 'afsel.atpm.system-setup', 'route' => 'aftersales.atpm.document_number', 'order' => 4, 'permission' => 'document-number.view'],
 
-                // General Setting > Category Service
-                ['name' => 'afsel.atpm.general-setting',            'label' => 'General Setting',                                                       'icon' => 'bi bi-gear',  'order' => 3],
-                ['name' => 'afsel.atpm.category-service',           'label' => 'Category Service',      'parent' => 'afsel.atpm.general-setting',      'icon' => 'bi bi-tools', 'order' => 1],
+                // Administration > Category Service, Vehicle, Sync Monitoring, Personel After Sales
+                // (ATPM > User dihapus, lihat 2026_11_24_000004; General Setting dihapus, lihat 2026_11_24_000006)
+                ['name' => 'administration', 'label' => 'Administration', 'icon' => 'bi bi-building', 'order' => 3],
+                ['name' => 'afsel.atpm.category-service',           'label' => 'Category Service',      'parent' => 'administration', 'icon' => 'bi bi-tools', 'order' => 2],
                 ['name' => 'afsel.atpm.category-service-vehicle-1', 'label' => 'Cat Service Vehicle 1', 'parent' => 'afsel.atpm.category-service', 'route' => 'aftersales.atpm.category_vehicle_1', 'order' => 1, 'permission' => 'category-vehicle-1.view'],
                 ['name' => 'afsel.atpm.category-service-vehicle-2', 'label' => 'Cat Service Vehicle 2', 'parent' => 'afsel.atpm.category-service', 'route' => 'aftersales.atpm.category_vehicle_2', 'order' => 2, 'permission' => 'category-vehicle-2.view'],
+                ['name' => 'administration.vehicle',     'label' => 'Vehicle',     'parent' => 'administration', 'icon' => 'bi bi-car-front', 'order' => 2],
+                ['name' => 'administration.model',       'label' => 'Model',       'parent' => 'administration.vehicle', 'route' => 'aftersales.atpm.vehicle_model', 'order' => 1, 'permission' => 'vehicle-model.view'],
+                ['name' => 'administration.type',        'label' => 'Type',        'parent' => 'administration.vehicle', 'route' => 'aftersales.atpm.vehicle_type',  'order' => 2, 'permission' => 'vehicle-type.view'],
+                ['name' => 'administration.color',       'label' => 'Color',       'parent' => 'administration.vehicle', 'route' => 'aftersales.atpm.vehicle_color', 'order' => 3, 'permission' => 'vehicle-color.view'],
+                ['name' => 'administration.model-other', 'label' => 'Model Other', 'parent' => 'administration.vehicle', 'route' => 'aftersales.atpm.model_other',   'order' => 4, 'permission' => 'model-other.view'],
+                ['name' => 'administration.sync-monitoring',     'label' => 'Sync Monitoring',      'parent' => 'administration', 'route' => 'aftersales.atpm.utility.sync_index', 'order' => 3, 'permission' => 'sync-monitoring.view'],
+                ['name' => 'administration.personel-aftersales', 'label' => 'Personel After Sales', 'parent' => 'administration', 'icon' => 'bi bi-person-badge-fill', 'order' => 1],
+                ['name' => 'level-personel-aftersales', 'label' => 'Level Personel After Sales', 'parent' => 'administration.personel-aftersales', 'route' => 'aftersales.atpm.level_personel', 'order' => 3, 'permission' => 'level-personel.view'],
 
-                // Access Control (RBAC) — kelola akses ATPM & Dealer
-                ['name' => 'access-control',             'label' => 'Access Control',                                                                    'icon' => 'bi bi-shield-lock', 'order' => 9],
-                ['name' => 'access-control.users',       'label' => 'User Access', 'parent' => 'access-control', 'route' => 'aftersales.atpm.access.users',       'order' => 1, 'permission' => 'rbac.user-role.manage'],
-                ['name' => 'access-control.roles',       'label' => 'Role',        'parent' => 'access-control', 'route' => 'aftersales.atpm.access.roles',       'order' => 2, 'permission' => 'rbac.role.manage'],
-                ['name' => 'access-control.permissions', 'label' => 'Permission',  'parent' => 'access-control', 'route' => 'aftersales.atpm.access.permissions', 'order' => 3, 'permission' => 'rbac.permission.manage'],
-                ['name' => 'access-control.menus',       'label' => 'Menu',        'parent' => 'access-control', 'route' => 'aftersales.atpm.access.menus',       'order' => 4, 'permission' => 'rbac.menu.manage'],
+                // Vehicle
+                ['name' => 'vehicle',                 'label' => 'Vehicle',         'icon' => 'bi bi-car-front', 'order' => 3],
+                ['name' => 'vehicle-service',           'label' => 'Vehicle Service', 'parent' => 'vehicle', 'icon' => 'bi bi-wrench', 'order' => 1],
+                ['name' => 'vehicle.service-dashboard', 'label' => 'Dashboard',       'parent' => 'vehicle-service', 'route' => 'aftersales.atpm.vehicle_service_dashboard', 'order' => 1, 'permission' => 'service-dashboard.view'],
+                ['name' => 'vehicle.service-history',   'label' => 'Service History', 'parent' => 'vehicle-service', 'route' => 'aftersales.atpm.vehicle_service_history',   'order' => 2, 'permission' => 'service-history.view'],
+
+                // Personel After Sales
+                ['name' => 'personel-after-sales',       'label' => 'Personel After Sales',        'icon' => 'bi bi-person-badge-fill', 'order' => 3],
+                ['name' => 'dealer-personel-aftersales', 'label' => 'Dealer Personel After Sales', 'parent' => 'personel-after-sales', 'route' => 'aftersales.atpm.dealer_personel', 'order' => 3, 'permission' => 'dealer-personel.view'],
+
+                // Reports
+                ['name' => 'reports',               'label' => 'Reports',              'icon' => 'bi bi-bar-chart-fill', 'order' => 6],
+                ['name' => 'reports.retention-old', 'label' => 'Retention Report Old', 'parent' => 'reports', 'route' => 'aftersales.atpm.report.service-retention-old', 'order' => 1, 'permission' => 'report-retention-old.view'],
+                ['name' => 'reports.retention',     'label' => 'Retention Report',     'parent' => 'reports', 'route' => 'aftersales.atpm.report.service-retention',     'order' => 2, 'permission' => 'report-retention.view'],
             ],
 
             'roles' => [
@@ -208,8 +248,8 @@ class AfselRbacSeeder extends Seeder
                 [
                     'slug' => 'user', 'name' => 'User', 'level' => 50,
                     'description' => 'User ATPM: melihat data kendaraan & report.',
-                    'permissions' => ['service-history.view', 'report-retention.view', 'report-retention-old.view'],
-                    'menus' => ['home', 'vehicle', 'vehicle.service-history', 'reports', 'reports.retention', 'reports.retention-old'],
+                    'permissions' => ['service-history.view', 'service-dashboard.view', 'report-retention.view', 'report-retention-old.view'],
+                    'menus' => ['home', 'vehicle', 'vehicle-service', 'vehicle.service-dashboard', 'vehicle.service-history', 'reports', 'reports.retention', 'reports.retention-old'],
                 ],
             ],
         ];
@@ -227,6 +267,7 @@ class AfselRbacSeeder extends Seeder
                 ['customer-data.export',  'Download Excel Customer Data', 'Customer'],
                 ['service-data.view',     'Lihat Data Service',     'Service'],
                 ['service-data.export',   'Download Excel Data Service', 'Service'],
+                ['service-data.upload',   'Upload Service',         'Service'], // juga dibuat migration 2026_11_11_000004; Dealer User juga dapat (2026_12_02_000001)
                 ['personel.view',         'Lihat Dealer Personel',  'Personel'],
                 ['personel.create',       'Tambah Dealer Personel', 'Personel'],
                 ['personel.edit',         'Ubah Dealer Personel',   'Personel'],
@@ -234,14 +275,17 @@ class AfselRbacSeeder extends Seeder
                 ['personel.export',       'Download Excel Dealer Personel', 'Personel'],
             ],
 
-            // Diambil dari menu_dealer
+            // Sama dengan migration 2026_12_02_000001_sync_afsel_rbac_menu_permission_snapshot.
+            // sort_order kembar diurutkan sidebar berdasarkan label →
+            // Home, Customer Data, Personel After Sales, Service (Upload Service, Data Service), Reports.
             'menus' => [
                 ['name' => 'home',              'label' => 'Home',             'route' => 'aftersales.dealer.home',          'icon' => 'bi bi-house-fill',     'order' => 1],
                 ['name' => 'customer',          'label' => 'Customer Data',                                                  'icon' => 'bi bi-people',         'order' => 2],
                 ['name' => 'customer.index',    'label' => 'Customer',         'parent' => 'customer', 'route' => 'aftersales.dealer.customer.customer-data', 'order' => 1, 'permission' => 'customer-data.view'],
                 ['name' => 'service',           'label' => 'Service',                                                        'icon' => 'bi bi-tools',          'order' => 2],
+                ['name' => 'service.upload',    'label' => 'Upload Service',   'parent' => 'service', 'route' => 'aftersales.dealer.service.service-upload', 'order' => 1, 'permission' => 'service-data.upload'],
                 ['name' => 'service.index',     'label' => 'Data Service',     'parent' => 'service', 'route' => 'aftersales.dealer.service.service-data', 'order' => 2, 'permission' => 'service-data.view'],
-                ['name' => 'afsel.dealer.personel-after-sales',        'label' => 'Personel After Sales', 'icon' => 'bi bi-person-badge', 'order' => 4],
+                ['name' => 'afsel.dealer.personel-after-sales',        'label' => 'Personel After Sales', 'icon' => 'bi bi-person-badge', 'order' => 2],
                 ['name' => 'afsel.dealer.dealer-personel-after-sales', 'label' => 'Dealer Personel After Sales', 'parent' => 'afsel.dealer.personel-after-sales', 'route' => 'aftersales.dealer.personel.dealer-personel', 'order' => 1, 'permission' => 'personel.view'],
                 ['name' => 'reports',           'label' => 'Reports',                                                        'icon' => 'bi bi-bar-chart-fill', 'order' => 3],
                 ['name' => 'reports.retention', 'label' => 'Retention Report', 'parent' => 'reports', 'route' => 'dealer.report.service-retention', 'order' => 1, 'permission' => 'report-retention.view'],
@@ -256,8 +300,8 @@ class AfselRbacSeeder extends Seeder
                 [
                     'slug' => 'user', 'name' => 'Dealer User', 'level' => 50,
                     'description' => 'User dealer.',
-                    'permissions' => ['report-retention.view', 'customer-data.view', 'customer-data.export', 'service-data.view', 'service-data.export', 'personel.view', 'personel.create', 'personel.edit', 'personel.status', 'personel.export'],
-                    'menus' => ['home', 'customer', 'customer.index', 'service', 'service.index', 'afsel.dealer.personel-after-sales', 'afsel.dealer.dealer-personel-after-sales', 'reports', 'reports.retention'],
+                    'permissions' => ['report-retention.view', 'customer-data.view', 'customer-data.export', 'service-data.view', 'service-data.export', 'service-data.upload', 'personel.view', 'personel.create', 'personel.edit', 'personel.status', 'personel.export'],
+                    'menus' => ['home', 'customer', 'customer.index', 'service', 'service.upload', 'service.index', 'afsel.dealer.personel-after-sales', 'afsel.dealer.dealer-personel-after-sales', 'reports', 'reports.retention'],
                 ],
             ],
         ];

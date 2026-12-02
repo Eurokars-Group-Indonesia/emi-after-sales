@@ -47,11 +47,12 @@ class AppServiceProvider extends ServiceProvider
 
         # Menu sidebar dari tabel RBAC (role aktif + override per user), logika sama dengan eurokars-exam.
         # Composer dipasang hanya di view sidebar, bukan '*', agar query menu tidak jalan di setiap view.
-        View::composer('aftersales.atpm.layouts.sidebar', function ($view) {
+        # Home After Sales juga memakai menu ini (akses cepat).
+        View::composer(['aftersales.atpm.layouts.sidebar', 'aftersales.atpm.page_home.V_home'], function ($view) {
             $view->with('MenuAtpmAfterSales', $this->rbacMenu(AfselRbacService::class, 'atpm', 'aftersales'));
         });
 
-        View::composer('aftersales.dealer.layouts.sidebar', function ($view) {
+        View::composer(['aftersales.dealer.layouts.sidebar', 'aftersales.dealer.page_home.home'], function ($view) {
             $view->with('MenuDealer', $this->rbacMenu(AfselRbacService::class, 'dealer', 'aftersales'));
         });
 

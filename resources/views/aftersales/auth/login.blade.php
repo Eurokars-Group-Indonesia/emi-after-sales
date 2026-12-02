@@ -225,6 +225,22 @@
         }
         .lg-help a:hover { color: var(--mz-red-dark); text-decoration: underline; }
         .lg-help .lg-support { color: #3a424b; }
+        .lg-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 14px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--mz-muted);
+            text-decoration: none;
+            transition: color .15s;
+        }
+        .lg-back:hover { color: var(--mz-red); }
+        .lg-back .bi { transition: transform .15s; }
+        .lg-back:hover .bi { transform: translateX(-3px); }
+        .lg-back:focus-visible { outline: 2px solid var(--mz-red); outline-offset: 2px; border-radius: 4px; }
+
         .lg-footer { margin: 18px 0 0; text-align: center; font-size: 13px; color: #6b747d; }
 
         /* ── Responsive ── */
@@ -291,6 +307,10 @@
     {{-- Login --}}
     <section class="lg-side">
         <div class="lg-card">
+            <a href="{{ route('wrs.connect') }}" class="lg-back">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali ke WRS Connect
+            </a>
+
             <h2 class="lg-title">After Sales</h2>
             <p class="lg-subtitle">System Access</p>
 
@@ -327,7 +347,7 @@
                     <input type="radio" name="login_as" id="login-as-atpm" value="atpm" {{ $loginAs === 'atpm' ? 'checked' : '' }} required>
                     <label for="login-as-atpm"><i class="bi bi-building" aria-hidden="true"></i> ATPM</label>
                     <input type="radio" name="login_as" id="login-as-dealer" value="dealer" {{ $loginAs === 'dealer' ? 'checked' : '' }}>
-                    <label for="login-as-dealer"><i class="bi bi-shop" aria-hidden="true"></i> Dealer</label>
+                    <label for="login-as-dealer"><i class="bi bi-buildings" aria-hidden="true"></i> Dealer</label>
                 </div>
 
                 <button type="submit" class="lg-btn" id="btn-login">Login</button>
@@ -335,7 +355,7 @@
 
             <div class="lg-divider">Need Help?</div>
             <div class="lg-help">
-                Gunakan akun WRS After Sales Anda.<br>
+                <!-- Gunakan akun WRS After Sales Anda.<br> -->
                 @if ($supportUrl = config('afsel.support_url'))
                     <a href="{{ $supportUrl }}" @if (str_starts_with($supportUrl, 'http')) target="_blank" rel="noopener" @endif>
                         <i class="bi bi-question-circle" aria-hidden="true"></i> Contact Support

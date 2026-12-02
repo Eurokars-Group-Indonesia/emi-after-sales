@@ -145,9 +145,20 @@ class SyncWrsRunner
 
             $totals   = ['read' => 0, 'inserted' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0];
             $statuses = [];
+            $held     = [];
+            $holdList = (array) config('sync_wrs.hold_steps', []);
 
             foreach (array_values($job['steps']) as $i => $stepCode) {
                 $step = config("sync_wrs.steps.{$stepCode}");
+
+                // Step ditahan (config sync_wrs.hold_steps): tidak dijalankan & tidak memengaruhi status akhir
+                if (in_array($stepCode, $holdList, true)) {
+                    $this->holdStep($logId, $i + 1, $stepCode, $step);
+                    $held[] = $step['label'] ?? $stepCode;
+                    $output && $output("  - {$stepCode} ... HOLD (dilewati, lihat SYNC_WRS_HOLD_STEPS)");
+                    continue;
+                }
+
                 $output && $output("  - {$stepCode} ...");
 
                 [$status, $stats] = $this->runStep($logId, $i + 1, $stepCode, $step, $connection, $dryRun);
@@ -180,6 +191,9 @@ class SyncWrsRunner
             $message = $final === self::SUCCESS
                 ? 'Selesai tanpa error.'
                 : "{$failedSteps} dari " . count($statuses) . ' tabel bermasalah. Lihat detail.';
+            if ($held) {
+                $message .= ' Ditahan (hold): ' . implode(', ', $held) . '.';
+            }
 
             $this->finishLog($logId, $final, ($dryRun ? '[DRY RUN - tidak ada data ditulis] ' : '') . $message, $totals);
 
@@ -197,6 +211,20 @@ class SyncWrsRunner
             }
             $lock->release();
         }
+    }
+
+    /** Catat step yang ditahan (hold) sebagai SKIPPED di detail log, tanpa membaca / menulis data. */
+    private function holdStep(int $logId, int $order, string $code, ?array $step): void
+    {
+        $now = now();
+        DB::table(self::DETAIL)->insert([
+            'log_id' => $logId, 'step_order' => $order, 'step_code' => $code,
+            'legacy_script' => $step['legacy'] ?? null,
+            'source_table'  => $step['source'] ?? '-', 'target_table' => $step['target'] ?? '-',
+            'status' => self::SKIPPED, 'started_at' => $now, 'finished_at' => $now, 'duration_sec' => 0,
+            'message' => 'Ditahan (hold): step ini tidak dijalankan. Atur di SYNC_WRS_HOLD_STEPS (.env).',
+            'date_created' => $now,
+        ]);
     }
 
     /** @return array{0: string, 1: array} */
