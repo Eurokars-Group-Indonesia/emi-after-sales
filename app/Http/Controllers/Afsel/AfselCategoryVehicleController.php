@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /**
- * General Setting > Category Service > Cat Service Vehicle 1 (tblcategory_vehicles).
+ * Administration > Category Service > Cat Service Vehicle 1 (tblcategory_vehicles).
  * Kode baru diambil dari Document Numbering (table_name = tblcategory_vehicles).
  * Hapus hanya untuk kategori yang belum dipakai (Cat Service Vehicle 2 / data service tblkpi);
  * selain itu cukup dinonaktifkan.

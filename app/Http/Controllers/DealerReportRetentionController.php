@@ -48,6 +48,11 @@ class DealerReportRetentionController
             $data['isSyncRunning'] = false;
         }
 
+        // Tampilan sama dengan Retention Report ATPM (aftersales.components.report-retention), tanpa filter dealer
+        $data['pageTitle']   = 'Retention Report';
+        $data['retrieveUrl'] = route('dealer.report.report-retention-retrieve');
+        $data['dealerName']  = DB::table('tbldealer')->where('kd_dealer', session('user.kd_dealer'))->value('nm_dealer')
+            ?: session('user.nm_dealer');
 
         return view('aftersales.dealer.report_retention.index', $data);
     }
@@ -159,18 +164,23 @@ class DealerReportRetentionController
             $including_vin
         ]);
 
+        // Urutan fetchAll harus sama dengan SELECT terakhir di sp_rpt_retention_report:
+        // tmp_finalReportRetention, tmp_detailUio, tmp_detailCustomerVisit, tmp_detailGap (sama dengan controller ATPM).
+        // Sebelumnya UIO & Customer Visit tertukar → detail Customer Visit / UIO di dealer salah isi.
+
         // Result summary report
         $resultSummaryReport = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        $stmt->nextRowset();
+
+        // result detail UIO
+        $resultDetailUio = $stmt->fetchAll(\PDO::FETCH_ASSOC);
         $stmt->nextRowset();
 
         // result detail customer visit
         $resultDetailCustomerVisit = $stmt->fetchAll(\PDO::FETCH_ASSOC);
         $stmt->nextRowset();
-        
-        // result detail faktur
-        $resultDetailUio = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-        $stmt->nextRowset();
 
+        // result detail gap
         $resultDetailGap = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
         return response()->json([

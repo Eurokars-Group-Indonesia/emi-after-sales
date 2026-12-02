@@ -43,6 +43,56 @@ php artisan sync-wrs:run inventory --unlock   # lepas lock jika proses mati di t
 php artisan schedule:list                     # cek jadwal & next due
 ```
 
+## Scheduler per environment
+
+Tombol **Jalankan Sekarang** (Sync WRS & Sync MSI) hanya membuat antrean `QUEUED`. Antrean baru dijalankan oleh
+**scheduler Laravel** (`sync-wrs:run --queued` / `sync-msi:run --queued` tiap menit). Jika scheduler tidak berjalan,
+halaman monitoring menampilkan *"Menunggu scheduler menjalankan antrean #…"* terus-menerus.
+
+| Environment | OS | Yang menjalankan scheduler | Perlu tindakan? |
+|---|---|---|---|
+| Lokal developer | Windows (Herd) | Tidak ada (Windows tidak punya cron) | Ya, jalankan manual (lihat di bawah) |
+| Staging | Linux (Docker) | `supervisord` → program `laravel-scheduler` (`schedule:work`) di container `emi_retention_app` | Tidak, otomatis jalan saat container hidup |
+| Production | Linux (Docker) | Sama dengan staging | Tidak, otomatis jalan saat container hidup |
+
+### Lokal (Windows)
+
+Pilih salah satu, dari folder project:
+
+```powershell
+php artisan sync-wrs:run --queued          # proses antrean dari tombol "Jalankan Sekarang" sekali saja (disarankan)
+php artisan sync-wrs:run inventory         # jalankan langsung tanpa tombol / antrean
+php artisan sync-wrs:run inventory --dry-run
+php artisan schedule:work                  # scheduler terus-menerus, terminal harus tetap terbuka
+```
+
+> **Hati-hati dengan `schedule:work` di lokal**: ikut menjalankan SEMUA jadwal di `routes/console.php`, termasuk
+> **Email Scheduler CKD 16:00** (mengirim email sungguhan sesuai konfigurasi mail di `.env`) dan **Sync MSI 21:00**.
+> Untuk lokal cukup `sync-wrs:run --queued` saat dibutuhkan.
+
+### Staging & production (Linux, Docker)
+
+Scheduler sudah jalan otomatis lewat `docker/supervisord.conf` (lihat bagian Docker). Antrean manual diproses
+paling lambat ±1 menit setelah tombol diklik. Jika antrean tetap `QUEUED`:
+
+```bash
+docker exec -it emi_retention_app supervisorctl status laravel-scheduler   # harus RUNNING
+docker exec -it emi_retention_app tail -n 50 storage/logs/scheduler.log
+docker exec -it emi_retention_app php artisan schedule:list
+docker exec -it emi_retention_app supervisorctl restart laravel-scheduler  # jika STOPPED / FATAL
+docker compose up -d --build app                                          # jika program laravel-scheduler belum ada (image lama)
+```
+
+Catatan untuk server Linux:
+
+- **Jangan menambah cron `schedule:run` di host** jika container sudah menjalankan `laravel-scheduler`, agar job
+  (termasuk email CKD) tidak berjalan dobel. Cron hanya dipakai jika aplikasi dijalankan **tanpa Docker**:
+  `* * * * * cd /path/ke/wrs-connect && php artisan schedule:run >> /dev/null 2>&1` (user yang sama dengan web server).
+- Jadwal memakai zona waktu `Asia/Jakarta` dari config (`sync_wrs.timezone`), bukan zona waktu server/container.
+- Setelah mengubah `.env` / jadwal (`SYNC_WRS_*_CRON`), restart container (entrypoint menjalankan `config:cache`) atau
+  `php artisan config:cache` lalu `supervisorctl restart laravel-scheduler`.
+- Pastikan `APP_ENV` di `.env.docker` server berisi `production` / `staging` (bukan `local`) dan `APP_DEBUG=false`.
+
 ## Docker
 
 `docker/supervisord.conf` sekarang punya program `laravel-scheduler` (`php artisan schedule:work`, user www-data,
@@ -68,6 +118,10 @@ agar tidak dobel).
 - **Ubah jadwal**: `.env` / `.env.docker` → `SYNC_WRS_INVENTORY_CRON`, `SYNC_WRS_FAKTUR_CRON`, lalu restart container
   (entrypoint menjalankan `config:cache`).
 - **Tambah kolom yang disinkron**: tambah kolom di migration baru (tanpa drop), lalu tambahkan di `config/sync_wrs.php`.
+- **Tahan (hold) tabel tertentu**: `SYNC_WRS_HOLD_STEPS` berisi kode step dipisah koma (default `spk_retail`, yaitu
+  SPK Retail `tblspk_retail`). Step yang ditahan tidak dibaca / ditulis, dicatat `SKIPPED` di detail log, dan diberi tanda
+  **HOLD** di halaman monitoring; step lain tetap jalan dan status akhir tidak jadi `PARTIAL` karenanya.
+  Melepas hold: `SYNC_WRS_HOLD_STEPS=` (kosong) di `.env` / `.env.docker`, lalu `php artisan config:cache` / restart container.
 - Tabel log tidak pernah dibersihkan otomatis (±20 baris/hari) sesuai aturan tanpa hapus data.
 - **Sumber data**: tblspk_retail dan tblfaktur **tidak pernah dibuat di After Sales** — sumbernya selalu WRS Sales,
   dan di WRS Connect keduanya hanya salinan hasil sync. Karena itu nomor dokumen (no_spk_mmi, no_faktur_request)

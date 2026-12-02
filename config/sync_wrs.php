@@ -40,6 +40,14 @@ return [
     // Maksimal contoh baris gagal yang disimpan per step
     'max_error_samples' => 20,
 
+    /*
+     | Step yang DITAHAN (hold): tidak dijalankan, dicatat SKIPPED di detail log & ditandai HOLD di halaman monitoring.
+     | Step lain dalam job tetap jalan. Isi kode step dipisah koma (lihat 'steps' di bawah).
+     | Default: spk_retail (SPK Retail tblspk_retail) ditahan.
+     | Untuk melepas semua hold: SYNC_WRS_HOLD_STEPS= (kosong) di .env, lalu php artisan config:cache.
+     */
+    'hold_steps' => array_values(array_filter(array_map('trim', explode(',', (string) env('SYNC_WRS_HOLD_STEPS', 'spk_retail'))))),
+
     'jobs' => [
         'inventory' => [
             'label'      => 'Sync Inventory',

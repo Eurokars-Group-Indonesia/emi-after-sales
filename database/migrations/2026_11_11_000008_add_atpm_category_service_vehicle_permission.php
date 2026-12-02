@@ -5,7 +5,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Menu General Setting > Category Service (ATPM):
+ * Menu Administration > Category Service (ATPM) — dulu di bawah General Setting (menu itu dihapus, lihat 2026_11_24_000006):
  *  - Cat Service Vehicle 1 → tblcategory_vehicles   (route aftersales.atpm.category_vehicle_1)
  *  - Cat Service Vehicle 2 → tblcategory_2_vehicles (route aftersales.atpm.category_vehicle_2)
  *  - permission view/create/edit/delete untuk masing-masing menu
@@ -30,10 +30,13 @@ return new class extends Migration
         'category-vehicle-2.delete' => ['Hapus Cat Service Vehicle 2',  'Menghapus Category Service Vehicle 2 yang belum dipakai.'],
     ];
 
-    /** [name, label, parent, route, icon, sort_order, permission_slug] — parent dulu. */
+    /**
+     * [name, label, parent, route, icon, sort_order, permission_slug] — parent dulu.
+     * Parent yang belum ada (database baru, menu Administration dibuat AfselRbacSeeder) → menu dilewati,
+     * nanti dibuat AfselRbacSeeder dengan hierarki yang benar.
+     */
     private const MENUS = [
-        ['afsel.atpm.general-setting',                'General Setting',       null,                                  null,                                  'bi bi-gear',  3, null],
-        ['afsel.atpm.category-service',               'Category Service',      'afsel.atpm.general-setting',          null,                                  'bi bi-tools', 1, null],
+        ['afsel.atpm.category-service',               'Category Service',      'administration',                      null,                                  'bi bi-tools', 1, null],
         ['afsel.atpm.category-service-vehicle-1',     'Cat Service Vehicle 1', 'afsel.atpm.category-service',         'aftersales.atpm.category_vehicle_1',  null,          1, 'category-vehicle-1.view'],
         ['afsel.atpm.category-service-vehicle-2',     'Cat Service Vehicle 2', 'afsel.atpm.category-service',         'aftersales.atpm.category_vehicle_2',  null,          2, 'category-vehicle-2.view'],
     ];
@@ -68,7 +71,12 @@ return new class extends Migration
         // ---------- Menus ----------
         $menuIds = [];
         foreach (self::MENUS as [$name, $label, $parent, $route, $icon, $order, $perm]) {
-            $parentId = $parent ? ($menuIds[$parent] ?? null) : null;
+            $parentId = $parent
+                ? ($menuIds[$parent] ?? DB::table('ms_afsel_atpm_menus')->where('name', $parent)->value('id'))
+                : null;
+            if ($parent && !$parentId) {
+                continue;
+            }
             $menuId   = DB::table('ms_afsel_atpm_menus')->where('name', $name)->value('id');
 
             if ($menuId) {

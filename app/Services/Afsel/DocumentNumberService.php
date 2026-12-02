@@ -33,6 +33,7 @@ class DocumentNumberService
         'tbltype'        => 'pk_id',
         'tblspk_retail'  => 'no_spk_mmi',
         'tblinventory'   => 'pk_id',
+        'tblfaktur_log'  => 'pk_id_log',
         // Sumber Sync MSI (Customer CSI)
         'tblcustomer_log'  => 'pk_id_log',
         'tblwork_planning' => 'kd_work_planning',

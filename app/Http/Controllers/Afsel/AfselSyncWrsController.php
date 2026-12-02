@@ -23,7 +23,8 @@ class AfselSyncWrsController extends Controller
     public function index(string $job)
     {
         $cfg   = $this->runner->job($job);
-        $steps = collect($cfg['steps'])->map(fn ($code) => ['code' => $code] + config("sync_wrs.steps.{$code}", []));
+        $hold  = (array) config('sync_wrs.hold_steps', []);
+        $steps = collect($cfg['steps'])->map(fn ($code) => ['code' => $code, 'hold' => in_array($code, $hold, true)] + config("sync_wrs.steps.{$code}", []));
 
         $connection = DB::table('ms_sync_db_connection')->where('name', $cfg['connection'])->first(['name', 'hostname', 'database', 'is_active']);
 

@@ -21,7 +21,7 @@
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-0">
                 <li class="breadcrumb-item"><a href="{{ route('aftersales.atpm.home') }}">Home</a></li>
-                <li class="breadcrumb-item"><a href="javascript:void(0)">General Setting</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Administration</a></li>
                 <li class="breadcrumb-item"><a href="javascript:void(0)">Category Service</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Cat Service Vehicle 2</li>
             </ol>

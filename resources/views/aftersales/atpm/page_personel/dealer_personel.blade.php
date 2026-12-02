@@ -312,7 +312,7 @@
                     </div>
                     <div class="col-md-6">
                         <div class="afsel-block h-100">
-                            <h6 class="afsel-block-title"><i class="bi bi-shop"></i>Penempatan</h6>
+                            <h6 class="afsel-block-title"><i class="bi bi-buildings"></i>Penempatan</h6>
                             <dl class="afsel-dl">
                                 <dt>Dealer</dt><dd>${dealer}</dd>
                                 <dt>Level</dt><dd>${value(d.level)}</dd>

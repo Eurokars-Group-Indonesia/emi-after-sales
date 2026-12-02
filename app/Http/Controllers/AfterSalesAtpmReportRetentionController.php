@@ -48,7 +48,10 @@ class AfterSalesAtpmReportRetentionController
         }
 
 
-        // return view('atpm.report_retention.index', $data);
+        // View dipakai bersama Retention Report & Retention Report Old (beda judul & endpoint retrieve)
+        $data['pageTitle']   = 'Retention Report';
+        $data['retrieveUrl'] = route('aftersales.atpm.report.report-retention-retrieve');
+
         return view('aftersales.atpm.report_retention.report_retention_index', $data);
     }
 
@@ -211,8 +214,11 @@ class AfterSalesAtpmReportRetentionController
         }
 
 
-        // return view('atpm.report_retention.index', $data);
-        return view('aftersales.atpm.report_retention.report_retention_index_old', $data);
+        // View sama dengan Retention Report, hanya judul & endpoint retrieve yang berbeda
+        $data['pageTitle']   = 'Retention Report Old';
+        $data['retrieveUrl'] = route('aftersales.atpm.report.report-retention-retrieve-old');
+
+        return view('aftersales.atpm.report_retention.report_retention_index', $data);
     }
 
     public function retrieve_old(Request $request)

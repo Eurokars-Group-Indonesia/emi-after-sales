@@ -96,7 +96,7 @@ class SalesUserAccessController extends AfselUserAccessController
         $recordsFiltered = (clone $query)->count();
 
         // ---- urutan (kolom whitelist) ----
-        $sortable = ['name' => "u.{$cfg['user_name']}", 'u.email' => 'u.email', 'd.nm_dealer' => 'd.nm_dealer', 'u.is_active' => 'u.is_active'];
+        $sortable = ['name' => "u.{$cfg['user_name']}", 'u.username' => 'u.username', 'u.email' => 'u.email', 'd.nm_dealer' => 'd.nm_dealer', 'u.is_active' => 'u.is_active'];
         foreach ((array) $request->input('order', []) as $order) {
             $colName = data_get($request->input('columns'), ((int) ($order['column'] ?? -1)) . '.name');
             if (isset($sortable[$colName])) {

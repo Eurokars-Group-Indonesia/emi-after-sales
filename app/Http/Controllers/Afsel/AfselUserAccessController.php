@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Afsel;
 
+use App\Services\Afsel\AfselRbacService;
+use App\Services\Afsel\AfselSyncConnectionException;
+use App\Services\Afsel\AfselUserSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -44,7 +47,41 @@ class AfselUserAccessController extends AfselAccessController
             'roles'     => DB::table($this->table($type, 'roles'))->where('is_active', true)->orderBy('level')->orderBy('name')->get()
                 ->filter(fn ($r) => $this->rbac->canManageRole($type, $r, $this->actor()))->values(),
             'canManageUser' => $this->can('rbac.user.manage'),
+            'canSync'       => $this->can('rbac.user.sync'),
         ]));
+    }
+
+    /**
+     * Sync user ATPM / Dealer dari WRS After Sales ke tabel lokal (khusus After Sales, bukan Sales).
+     * Tanpa truncate: user baru di-insert, user lama di-update hanya jika ada perubahan (password tidak pernah ditimpa),
+     * role tidak diubah; user baru muncul sebagai "Belum punya role".
+     */
+    public function sync(Request $request, AfselUserSyncService $sync)
+    {
+        abort_unless($this->rbac instanceof AfselRbacService, 404);
+
+        $type = $this->type($request);
+        @set_time_limit(300);
+
+        try {
+            $r = $sync->sync($type, $this->actor());
+        } catch (AfselSyncConnectionException $e) {
+            return $this->fail($e->getMessage(), 503);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage(), 409);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->fail('Sync gagal. Silakan coba lagi.', 500);
+        }
+
+        return $this->ok(sprintf(
+            'Sync user %s selesai: %d baru, %d diperbarui, %d tidak berubah%s.',
+            strtoupper($type),
+            $r['inserted'],
+            $r['updated'],
+            $r['unchanged'],
+            $r['skipped'] ? ", {$r['skipped']} dilewati (tanpa username)" : ''
+        ), ['result' => $r]);
     }
 
     public function datatable(Request $request)

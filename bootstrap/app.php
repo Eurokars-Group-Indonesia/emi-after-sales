@@ -36,7 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Configure authentication middleware
-        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectGuestsTo(fn () => route('wrs.connect'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Handle 401 Unauthorized errors
