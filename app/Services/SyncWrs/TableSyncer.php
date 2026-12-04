@@ -31,6 +31,15 @@ class TableSyncer
         'warnings' => [], 'errors' => [], 'diffs' => [],
     ];
 
+    /**
+     * Peringatan blok yang sedang diproses, per key sumber. Baru dipindah ke $stats['warnings'] kalau barisnya
+     * benar-benar di-insert / di-update, supaya baris yang sudah sama dengan target tidak memunculkan peringatan
+     * yang sama di setiap sync.
+     *
+     * @var array<string, list<array{0: string, 1: string, 2: bool}>>
+     */
+    private array $pendingWarnings = [];
+
     public function __construct(
         private string $source,
         private array $step,
@@ -89,6 +98,7 @@ class TableSyncer
         [$skipCol, $skipValues] = $this->step['skip_insert'] ?? [null, []];
 
         // 1) Siapkan data sumber dalam format target
+        $this->pendingWarnings = [];
         $prepared = [];
         foreach ($rows as $row) {
             $key  = (string) $row->{$srcKey};
@@ -126,6 +136,7 @@ class TableSyncer
                     $this->stats['skipped']++;
                 } else {
                     $inserts[] = $p['data'] + $insertDefaults;
+                    $this->flushWarnings($p['key']);
                 }
                 continue;
             }
@@ -140,6 +151,7 @@ class TableSyncer
 
             if ($changes) {
                 $updates[] = ['key' => (string) $current->{$tgtKey}, 'changes' => $changes];
+                $this->flushWarnings($p['key']);
                 if (count($this->stats['diffs']) < 10) {
                     $diff = [];
                     foreach ($changes as $col => $new) {
@@ -151,6 +163,7 @@ class TableSyncer
                 $this->stats['unchanged']++;
             }
         }
+        $this->pendingWarnings = []; // sisa: baris unchanged / skipped → peringatannya dibuang
 
         if (!$inserts && !$updates) {
             return;
@@ -353,6 +366,20 @@ class TableSyncer
             return; // nilai dari target, bukan sumber
         }
 
+        $this->pendingWarnings[$key][] = [$col, $reason, $nulled];
+    }
+
+    /** Pindahkan peringatan baris $key ke statistik (dipanggil hanya untuk baris yang di-insert / di-update). */
+    private function flushWarnings(string $key): void
+    {
+        foreach ($this->pendingWarnings[$key] ?? [] as [$col, $reason, $nulled]) {
+            $this->recordWarning($col, $key, $reason, $nulled);
+        }
+        unset($this->pendingWarnings[$key]);
+    }
+
+    private function recordWarning(string $col, string $key, string $reason, bool $nulled): void
+    {
         $id = "{$col}: {$reason}";
         $this->stats['warnings'][$id] ??= ['count' => 0, 'examples' => [], 'nulled' => $nulled];
         $this->stats['warnings'][$id]['count']++;
