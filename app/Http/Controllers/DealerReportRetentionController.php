@@ -27,27 +27,6 @@ class DealerReportRetentionController
         $data['dataModel'] = $this->modelRepo->getModelExcludeInOther();
         $data['dataUio'] = DB::connection('mysql')->table('tbluio')->where('is_active', true)->get();
 
-        // dapetin status sync berdasarkan tanggal start_time terakhir
-        $dataLastSyncLogs = DB::table('sync_logs')
-                    ->where('job_name', 'sync_pentaho')
-                    ->orderBy('start_time', 'desc')
-                    ->first();
-
-        $dataSuccessSyncLogs = DB::table('sync_logs')
-                    ->where('job_name', 'sync_pentaho')
-                    ->where('status', 'SUCCESS')
-                    ->orderBy('start_time', 'desc')
-                    ->first();
-
-        $data['dataSuccessSyncLogs'] = $dataSuccessSyncLogs;
-
-        /* jika true maka sedang proses sync, jika false maka tidak ada proses synv */
-        if (optional($dataLastSyncLogs)->status === 'RUNNING') {
-            $data['isSyncRunning'] = true;
-        } else {
-            $data['isSyncRunning'] = false;
-        }
-
         // Tampilan sama dengan Retention Report ATPM (aftersales.components.report-retention), tanpa filter dealer
         $data['pageTitle']   = 'Retention Report';
         $data['retrieveUrl'] = route('dealer.report.report-retention-retrieve');
