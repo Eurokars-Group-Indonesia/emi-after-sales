@@ -51,7 +51,7 @@ class SecurityHeaders
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdn.datatables.net",
             "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
             "img-src 'self' data: https:",
-            "connect-src 'self' http://192.168.1.25:3000 https://cdn.jsdelivr.net",
+            "connect-src 'self' http://192.168.1.25:3000 https://cdn.jsdelivr.net https://cdn.datatables.net",
 
             "frame-src 'self' http://192.168.1.25:3000",
 
