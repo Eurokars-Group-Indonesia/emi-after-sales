@@ -3,15 +3,12 @@
       - ATPM  : Retention Report & Retention Report Old (aftersales.atpm.report_retention.report_retention_index)
       - Dealer: Retention Report dealer sendiri (aftersales.dealer.report_retention.index)
     Param:
-      $pageTitle, $retrieveUrl, $homeUrl, $dataModel, $dataUio, $dataSuccessSyncLogs, $isSyncRunning
+      $pageTitle, $retrieveUrl, $homeUrl, $dataModel, $dataUio
       $dataDealer : daftar dealer untuk filter (ATPM). null = tanpa filter dealer (Dealer: server memakai dealer user login)
       $dealerName : (Dealer) nama dealer yang ditampilkan di judul & ringkasan filter
     Respons $retrieveUrl: reportRetention.{resultSummaryReport, resultDetailUio, resultDetailCustomerVisit, resultDetailGap}.
 --}}
 @php
-    $lastSync = $dataSuccessSyncLogs && $dataSuccessSyncLogs->end_time
-        ? \Carbon\Carbon::parse($dataSuccessSyncLogs->end_time)->translatedFormat('d M Y, H:i')
-        : null;
     $years = range((int) date('Y'), 2023);
     $hasDealerFilter = isset($dataDealer);
     $dealerName = $dealerName ?? null;
@@ -37,29 +34,10 @@
         </nav>
     </div>
 
-    @if ($isSyncRunning)
-        {{-- ===================== Sync sedang berjalan ===================== --}}
-        <div class="card">
-            <div class="card-body rr-sync-running">
-                <span class="rr-sync-icon" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
-                <div>
-                    <div class="rr-sync-title">Sinkronisasi data sedang berjalan</div>
-                    <div class="rr-sync-desc">Laporan belum bisa dibuka sampai sinkronisasi selesai. Muat ulang halaman ini beberapa saat lagi.</div>
-                </div>
-                <button type="button" class="btn-fi btn-fi-secondary btn-fi-sm ms-md-auto" onclick="location.reload()">
-                    <i class="bi bi-arrow-clockwise"></i> Muat ulang
-                </button>
-            </div>
-        </div>
-    @else
         {{-- ===================== Filter ===================== --}}
         <div class="card rr-filter">
             <div class="card-header rr-card-head">
                 <span class="afsel-section-title"><i class="bi bi-funnel"></i> Filter laporan</span>
-                <span class="rr-sync {{ $lastSync ? 'is-ok' : 'is-none' }}" title="Sinkronisasi data terakhir yang berhasil">
-                    <i class="bi {{ $lastSync ? 'bi-cloud-check' : 'bi-cloud-slash' }}" aria-hidden="true"></i>
-                    {{ $lastSync ? 'Data per ' . $lastSync : 'Belum ada sinkronisasi' }}
-                </span>
             </div>
 
             <form id="parameterSearch" class="card-body" novalidate onsubmit="return false">
@@ -185,7 +163,6 @@
                 </div>
             </div>
         </div>
-    @endif
 </div>
 
 <style>
@@ -198,18 +175,6 @@
     .rr .rr-filter > .card-header { border-radius: 12px 12px 0 0; }
     .rr .rr-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .rr .afsel-section-title .bi { color: var(--mz-red); margin-right: 4px; }
-
-    /* Status sync */
-    .rr .rr-sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
-    .rr .rr-sync.is-ok { color: var(--mz-ok); background: var(--mz-ok-tint); }
-    .rr .rr-sync.is-none { color: #6c757d; background: #eef0f3; }
-    .rr .rr-sync-running { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 22px 20px; }
-    .rr .rr-sync-icon { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--mz-red-tint); color: var(--mz-red); font-size: 22px; }
-    .rr .rr-sync-icon .bi { animation: rr-spin 1.6s linear infinite; }
-    .rr .rr-sync-title { font-size: 15px; font-weight: 700; color: var(--mz-ink); }
-    .rr .rr-sync-desc { font-size: 13px; color: var(--mz-muted); }
-    @keyframes rr-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .rr .rr-sync-icon .bi { animation: none; } }
 
     /* Grid filter */
     .rr .rr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
@@ -304,7 +269,6 @@
     }
 </style>
 
-@unless ($isSyncRunning)
 <script>
 (function () {
     const RETRIEVE_URL = @json($retrieveUrl);
@@ -610,4 +574,3 @@
     modalEl.addEventListener('hidden.bs.modal', () => { if (dt) { dt.destroy(); dt = null; } $('#rr-detail-body').empty(); });
 })();
 </script>
-@endunless
