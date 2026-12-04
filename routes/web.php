@@ -482,4 +482,5 @@ Route::prefix('utility')->group(function () {
    
 });
 
-Route::get('/run-job', [PentahoController::class, 'runJob']);
+// ETL Pentaho dinonaktifkan: sync sekarang lewat command sync-wrs:run / sync-msi:run (routes/console.php)
+// Route::get('/run-job', [PentahoController::class, 'runJob']);
