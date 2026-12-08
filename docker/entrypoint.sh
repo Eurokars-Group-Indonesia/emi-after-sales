@@ -19,6 +19,8 @@ if [ "$(id -u)" = "0" ]; then
              /var/www/html/storage/framework/testing \
              /var/www/html/storage/logs \
              /var/www/html/storage/app/public \
+             /var/www/html/storage/app/private/afsel/dealer_personil_aftersales \
+             /var/www/html/storage/app/private/afsel/personel-photos \
              /var/www/html/bootstrap/cache 2>/dev/null || true
     
     # Create log files if they don't exist
@@ -67,6 +69,13 @@ if [ ! -d "public/build" ]; then
     echo "Building frontend assets..."
     npm run build
     echo "✓ Assets built successfully!"
+    echo ""
+fi
+
+# public/storage -> storage/app/public (tidak butuh database, jadi selalu dibuat)
+if [ ! -e public/storage ]; then
+    echo "Creating storage link..."
+    php artisan storage:link 2>/dev/null || echo "⚠ Storage link gagal dibuat"
     echo ""
 fi
 
@@ -147,10 +156,6 @@ else
             echo "⚠ Warning: Seeders failed or no seeders available!"
         fi
     fi
-    
-    echo ""
-    echo "Creating storage link..."
-    php artisan storage:link 2>/dev/null || echo "Storage link already exists"
     
     echo ""
     echo "Optimizing application..."

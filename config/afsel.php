@@ -34,9 +34,10 @@ return [
     | Simpan foto di luar folder public/ agar hanya bisa dibuka lewat aplikasi (dicek permission).
     |   AFSEL_PERSONEL_PHOTO_SOURCE="http://wrs-server/upload/personil/{id}{ext}"
     |   AFSEL_PERSONEL_PHOTO_SOURCE="\\fileserver\wrs\upload\personil\{picture}"
-    | Kosong = foto tidak ditampilkan (modal memakai avatar inisial).
+    | Tidak diisi = folder foto upload di storage (sama dengan contoh pertama), agar di Docker tetap jalan.
+    | Diisi kosong (AFSEL_PERSONEL_PHOTO_SOURCE=) = hanya foto upload yang ditampilkan.
     */
-    'personel_photo_source' => env('AFSEL_PERSONEL_PHOTO_SOURCE'),
+    'personel_photo_source' => env('AFSEL_PERSONEL_PHOTO_SOURCE', 'storage/app/private/afsel/dealer_personil_aftersales/{id}{ext}'),
 
     // Tautan "Contact Support" di halaman login After Sales (mailto:, https://, atau kosong = tanpa tautan)
     'support_url' => env('AFSEL_SUPPORT_URL'),
