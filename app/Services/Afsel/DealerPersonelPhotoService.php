@@ -48,7 +48,11 @@ class DealerPersonelPhotoService
             }
         }
 
-        $disk->putFileAs(self::UPLOAD_DIR, $file, "{$digits}.{$ext}");
+        // Disk local memakai throw=false: tanpa cek ini, gagal tulis (mis. folder storage tidak bisa ditulis
+        // di container) tetap menyimpan nama file ke DB padahal filenya tidak ada, dan foto tidak muncul.
+        if ($disk->putFileAs(self::UPLOAD_DIR, $file, "{$digits}.{$ext}") === false) {
+            throw new \RuntimeException('Foto personel gagal disimpan ke ' . $disk->path(self::UPLOAD_DIR) . ', cek izin tulis folder storage.');
+        }
 
         return ['picture' => "{$digits}.{$ext}", 'picture_ext' => ".{$ext}"];
     }

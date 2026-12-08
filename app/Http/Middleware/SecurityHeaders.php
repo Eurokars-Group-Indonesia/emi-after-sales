@@ -40,7 +40,7 @@ class SecurityHeaders
         //     "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://fonts.googleapis.com https://cdn.datatables.net",
         //     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdn.datatables.net",
         //     "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
-        //     "img-src 'self' data: https:",
+        //     "img-src 'self' data: blob: https:",
         //     "connect-src 'self' https://cdn.jsdelivr.net https://code.jquery.com https://fonts.googleapis.com https://fonts.gstatic.com",
         //     "frame-ancestors 'none'",
         // ]);
@@ -50,7 +50,7 @@ class SecurityHeaders
             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://fonts.googleapis.com https://cdn.datatables.net",
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdn.datatables.net",
             "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
-            "img-src 'self' data: https:",
+            "img-src 'self' data: blob: https:",
             "connect-src 'self' http://192.168.1.25:3000 https://cdn.jsdelivr.net https://cdn.datatables.net",
 
             "frame-src 'self' http://192.168.1.25:3000",
